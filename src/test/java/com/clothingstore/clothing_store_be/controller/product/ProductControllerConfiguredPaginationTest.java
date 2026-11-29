@@ -13,6 +13,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
+import java.util.Locale;
 
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -37,19 +38,19 @@ class ProductControllerConfiguredPaginationTest {
 
     @Test
     void defaultPageSizeComesFromConfiguration() throws Exception {
-        when(productService.listProducts(null, null, 0, 4, ProductSort.NEWEST))
+        when(productService.listProducts(null, null, 0, 4, ProductSort.NEWEST, Locale.ENGLISH))
                 .thenReturn(new PageResponse<>(List.of(), 0, 4, 0, 0));
 
         mockMvc.perform(get("/api/v1/products"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.size").value(4));
 
-        verify(productService).listProducts(null, null, 0, 4, ProductSort.NEWEST);
+        verify(productService).listProducts(null, null, 0, 4, ProductSort.NEWEST, Locale.ENGLISH);
     }
 
     @Test
     void configuredMaximumsAreAcceptedInclusive() throws Exception {
-        when(productService.listProducts(null, null, 3, 5, ProductSort.NEWEST))
+        when(productService.listProducts(null, null, 3, 5, ProductSort.NEWEST, Locale.ENGLISH))
                 .thenReturn(new PageResponse<>(List.of(), 3, 5, 0, 0));
 
         mockMvc.perform(get("/api/v1/products").param("page", "3").param("size", "5"))

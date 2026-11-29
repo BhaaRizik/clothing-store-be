@@ -1,12 +1,14 @@
 package com.clothingstore.clothing_store_be.controller.cart;
 
 import com.clothingstore.clothing_store_be.constants.CartConstants;
+import com.clothingstore.clothing_store_be.constants.LocalizationConstants;
 import com.clothingstore.clothing_store_be.dto.cart.AddCartItemRequest;
 import com.clothingstore.clothing_store_be.dto.cart.CartResponse;
 import com.clothingstore.clothing_store_be.dto.cart.UpdateCartItemRequest;
 import com.clothingstore.clothing_store_be.service.cart.CartService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -29,6 +31,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
+import java.util.Locale;
 
 @RestController
 @RequiredArgsConstructor
@@ -44,10 +47,13 @@ public class CartController {
     @ApiResponse(responseCode = "201", description = "Cart created",
             headers = @Header(name = HttpHeaders.LOCATION, description = CartConstants.CART_PATH,
                     schema = @Schema(type = "string")))
-    public ResponseEntity<CartResponse> createCart() {
+    @Parameter(in = ParameterIn.HEADER, name = HttpHeaders.ACCEPT_LANGUAGE,
+            description = LocalizationConstants.ACCEPT_LANGUAGE_DESCRIPTION,
+            schema = @Schema(type = "string", example = LocalizationConstants.ACCEPT_LANGUAGE_EXAMPLE))
+    public ResponseEntity<CartResponse> createCart(Locale locale) {
         return ResponseEntity.created(URI.create(CartConstants.CART_PATH))
                 .cacheControl(CacheControl.noStore())
-                .body(cartService.createCart());
+                .body(cartService.createCart(locale));
     }
 
     @GetMapping
@@ -57,9 +63,13 @@ public class CartController {
             content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404", description = "CART_NOT_FOUND: unknown, expired or malformed cart id",
             content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    @Parameter(in = ParameterIn.HEADER, name = HttpHeaders.ACCEPT_LANGUAGE,
+            description = LocalizationConstants.ACCEPT_LANGUAGE_DESCRIPTION,
+            schema = @Schema(type = "string", example = LocalizationConstants.ACCEPT_LANGUAGE_EXAMPLE))
     public ResponseEntity<CartResponse> getCart(
-            @Parameter(description = "Cart id") @RequestHeader(CartConstants.CART_ID_HEADER) String cartId) {
-        return noStore(cartService.getCart(cartId));
+            @Parameter(description = "Cart id") @RequestHeader(CartConstants.CART_ID_HEADER) String cartId,
+            Locale locale) {
+        return noStore(cartService.getCart(cartId, locale));
     }
 
     @PostMapping(CartConstants.CART_ITEMS_PATH)
@@ -78,10 +88,14 @@ public class CartController {
             description = "VARIANT_UNAVAILABLE (well-formed variantId that is unknown, inactive or out of stock), "
                     + "CART_ITEM_LIMIT_EXCEEDED (with maxItemQuantity), INSUFFICIENT_STOCK or CART_CONFLICT",
             content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    @Parameter(in = ParameterIn.HEADER, name = HttpHeaders.ACCEPT_LANGUAGE,
+            description = LocalizationConstants.ACCEPT_LANGUAGE_DESCRIPTION,
+            schema = @Schema(type = "string", example = LocalizationConstants.ACCEPT_LANGUAGE_EXAMPLE))
     public ResponseEntity<CartResponse> addCartItem(
             @Parameter(description = "Cart id") @RequestHeader(CartConstants.CART_ID_HEADER) String cartId,
-            @Valid @RequestBody AddCartItemRequest request) {
-        return noStore(cartService.addCartItem(cartId, request));
+            @Valid @RequestBody AddCartItemRequest request,
+            Locale locale) {
+        return noStore(cartService.addCartItem(cartId, request, locale));
     }
 
     @PatchMapping(CartConstants.CART_ITEM_PATH)
@@ -97,11 +111,15 @@ public class CartController {
             content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "409", description = "VARIANT_UNAVAILABLE, INSUFFICIENT_STOCK or CART_CONFLICT",
             content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    @Parameter(in = ParameterIn.HEADER, name = HttpHeaders.ACCEPT_LANGUAGE,
+            description = LocalizationConstants.ACCEPT_LANGUAGE_DESCRIPTION,
+            schema = @Schema(type = "string", example = LocalizationConstants.ACCEPT_LANGUAGE_EXAMPLE))
     public ResponseEntity<CartResponse> updateCartItemQuantity(
             @Parameter(description = "Cart id") @RequestHeader(CartConstants.CART_ID_HEADER) String cartId,
             @Parameter(description = "Product variant id of the cart line") @PathVariable String variantId,
-            @Valid @RequestBody UpdateCartItemRequest request) {
-        return noStore(cartService.updateCartItemQuantity(cartId, variantId, request));
+            @Valid @RequestBody UpdateCartItemRequest request,
+            Locale locale) {
+        return noStore(cartService.updateCartItemQuantity(cartId, variantId, request, locale));
     }
 
     @DeleteMapping(CartConstants.CART_ITEM_PATH)
@@ -115,10 +133,14 @@ public class CartController {
             content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "409", description = "CART_CONFLICT",
             content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    @Parameter(in = ParameterIn.HEADER, name = HttpHeaders.ACCEPT_LANGUAGE,
+            description = LocalizationConstants.ACCEPT_LANGUAGE_DESCRIPTION,
+            schema = @Schema(type = "string", example = LocalizationConstants.ACCEPT_LANGUAGE_EXAMPLE))
     public ResponseEntity<CartResponse> removeCartItem(
             @Parameter(description = "Cart id") @RequestHeader(CartConstants.CART_ID_HEADER) String cartId,
-            @Parameter(description = "Product variant id of the cart line") @PathVariable String variantId) {
-        return noStore(cartService.removeCartItem(cartId, variantId));
+            @Parameter(description = "Product variant id of the cart line") @PathVariable String variantId,
+            Locale locale) {
+        return noStore(cartService.removeCartItem(cartId, variantId, locale));
     }
 
     private static ResponseEntity<CartResponse> noStore(CartResponse cartResponse) {

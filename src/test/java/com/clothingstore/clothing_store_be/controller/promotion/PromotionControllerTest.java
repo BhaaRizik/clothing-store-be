@@ -16,9 +16,11 @@ import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
+import java.util.Locale;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -42,7 +44,7 @@ class PromotionControllerTest {
 
     @Test
     void listsPromotions() throws Exception {
-        when(promotionService.listActivePromotions()).thenReturn(List.of(
+        when(promotionService.listActivePromotions(Locale.ENGLISH)).thenReturn(List.of(
                 new PromotionResponse("p1", "New season arrivals", "The new collection",
                         "/images/promotions/new-season.svg", "Coats", "Shop women", "/categories/women"),
                 new PromotionResponse("p2", "Accessories edit", null,
@@ -66,7 +68,7 @@ class PromotionControllerTest {
 
     @Test
     void returnsEmptyArrayWhenNoPromotionsAreActive() throws Exception {
-        when(promotionService.listActivePromotions()).thenReturn(List.of());
+        when(promotionService.listActivePromotions(Locale.ENGLISH)).thenReturn(List.of());
 
         mockMvc.perform(get("/api/v1/promotions"))
                 .andExpect(status().isOk())
@@ -76,7 +78,7 @@ class PromotionControllerTest {
 
     @Test
     void unexpectedErrorReturnsGeneric500WithoutInternals() throws Exception {
-        when(promotionService.listActivePromotions()).thenThrow(new IllegalStateException("secret internal detail"));
+        when(promotionService.listActivePromotions(Locale.ENGLISH)).thenThrow(new IllegalStateException("secret internal detail"));
 
         mockMvc.perform(get("/api/v1/promotions"))
                 .andExpect(status().isInternalServerError())
@@ -87,7 +89,7 @@ class PromotionControllerTest {
 
     @Test
     void ignoresUnknownQueryParameters() throws Exception {
-        when(promotionService.listActivePromotions()).thenReturn(List.of(
+        when(promotionService.listActivePromotions(Locale.ENGLISH)).thenReturn(List.of(
                 new PromotionResponse("p1", "New season arrivals", null,
                         "/images/promotions/new-season.svg", "Coats", null, null)));
 
@@ -102,7 +104,7 @@ class PromotionControllerTest {
 
     @Test
     void headRequestIsSupported() throws Exception {
-        when(promotionService.listActivePromotions()).thenReturn(List.of());
+        when(promotionService.listActivePromotions(Locale.ENGLISH)).thenReturn(List.of());
 
         mockMvc.perform(head("/api/v1/promotions"))
                 .andExpect(status().isOk());
@@ -120,12 +122,12 @@ class PromotionControllerTest {
                 .andExpect(header().string(HttpHeaders.ALLOW, containsString("GET")))
                 .andExpect(header().string(HttpHeaders.ALLOW, not(containsString(method))));
 
-        verify(promotionService, never()).listActivePromotions();
+        verify(promotionService, never()).listActivePromotions(any());
     }
 
     @Test
     void serializesNullOptionalFieldsAsExplicitNulls() throws Exception {
-        when(promotionService.listActivePromotions()).thenReturn(List.of(
+        when(promotionService.listActivePromotions(Locale.ENGLISH)).thenReturn(List.of(
                 new PromotionResponse("p2", "Accessories edit", null,
                         "/images/promotions/accessories-edit.svg", "Scarf", null, null)));
 

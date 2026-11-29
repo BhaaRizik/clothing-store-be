@@ -7,13 +7,14 @@ import org.springframework.data.mongodb.core.mapping.Field;
 import org.springframework.data.mongodb.core.mapping.FieldType;
 
 import java.time.Instant;
+import java.util.Map;
 
 @Document("categories")
 public record Category(
         @Id String id,
         @Indexed(name = "uk_categories_slug", unique = true) String slug,
-        String name,
-        String description,
+        Map<String, String> name,
+        Map<String, String> description,
         @Field(targetType = FieldType.OBJECT_ID) String parentId,
         String imageUrl,
         int displayOrder,

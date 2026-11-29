@@ -76,9 +76,9 @@ class SeedScriptColorTaggedImagesTests {
         return database().getCollection("products").find(new Document("slug", slug)).first();
     }
 
-    private static Set<String> variantColorNames(ObjectId productId) {
+    private static Set<String> variantColorCodes(ObjectId productId) {
         return database().getCollection("product_variants")
-                .distinct("color.name", new Document("productId", productId), String.class)
+                .distinct("color.code", new Document("productId", productId), String.class)
                 .into(new HashSet<>());
     }
 
@@ -93,16 +93,67 @@ class SeedScriptColorTaggedImagesTests {
                 continue;
             }
             taggedSlugs.add(product.getString("slug"));
-            Set<String> variantColors = variantColorNames(product.getObjectId("_id"));
+            Set<String> variantColors = variantColorCodes(product.getObjectId("_id"));
             assertThat(productImages).as(product.getString("slug")).allSatisfy(image -> {
                 assertThat(variantColors).contains(image.getString("color"));
-                assertThat(image.getString("alt")).containsIgnoringCase(image.getString("color"));
+                assertThat(image.get("alt", Document.class).getString("en"))
+                        .containsIgnoringCase(image.getString("color").replace('-', ' '));
             });
             assertThat(productImages.stream().map(image -> image.getString("color")).collect(Collectors.toSet()))
                     .as("every variant color of %s has at least one image", product.getString("slug"))
                     .isEqualTo(variantColors);
         }
         assertThat(taggedSlugs).containsExactlyInAnyOrderElementsOf(COLOR_TAGGED_SLUGS);
+    }
+
+    @Test
+    void freshSeedStoresEveryLocalizedFieldInEnglishHebrewAndArabic() throws Exception {
+        runSeed();
+
+        List<String> missingTranslations = new ArrayList<>();
+        Map<String, List<String>> localizedFieldsByCollection = Map.of(
+                "categories", List.of("name"),
+                "products", List.of("name", "description"),
+                "promotions", List.of("title", "subtitle", "imageAlt"));
+        localizedFieldsByCollection.forEach((collection, fields) -> database().getCollection(collection).find()
+                .forEach(document -> fields.forEach(field -> collectMissingTranslations(
+                        collection + "." + document.get("slug", document.get("_id").toString()) + "." + field,
+                        document.get(field, Document.class), missingTranslations))));
+        database().getCollection("categories").find(new Document("description", new Document("$ne", null)))
+                .forEach(category -> collectMissingTranslations("categories." + category.getString("slug")
+                        + ".description", category.get("description", Document.class), missingTranslations));
+        database().getCollection("promotions").find(new Document("ctaLabel", new Document("$ne", null)))
+                .forEach(promotion -> collectMissingTranslations("promotions.ctaLabel",
+                        promotion.get("ctaLabel", Document.class), missingTranslations));
+        database().getCollection("products").find().forEach(product -> images(product).forEach(image ->
+                collectMissingTranslations(product.getString("slug") + ".images.alt", image.get("alt", Document.class),
+                        missingTranslations)));
+        database().getCollection("product_variants").find(new Document("color", new Document("$ne", null)))
+                .forEach(variant -> collectMissingTranslations(variant.getString("sku") + ".color.name",
+                        variant.get("color", Document.class).get("name", Document.class), missingTranslations));
+
+        assertThat(missingTranslations).isEmpty();
+    }
+
+    @Test
+    void everyVariantColorHasAKebabCaseCodeDerivedFromItsEnglishName() throws Exception {
+        runSeed();
+
+        List<Document> colors = new ArrayList<>();
+        database().getCollection("product_variants").find(new Document("color", new Document("$ne", null)))
+                .forEach(variant -> colors.add(variant.get("color", Document.class)));
+        assertThat(colors).isNotEmpty().allSatisfy(color -> assertThat(color.getString("code"))
+                .matches("[a-z]+(-[a-z]+)*")
+                .isEqualTo(color.get("name", Document.class).getString("en").toLowerCase().replace(' ', '-')));
+    }
+
+    private static void collectMissingTranslations(String location, Document localizedText, List<String> missing) {
+        for (String language : List.of("en", "he", "ar")) {
+            String text = localizedText == null ? null : localizedText.getString(language);
+            if (text == null || text.isBlank()) {
+                missing.add(location + "[" + language + "]");
+            }
+        }
     }
 
     @Test
@@ -148,9 +199,9 @@ class SeedScriptColorTaggedImagesTests {
         assertThat(images(shirt)).extracting(image -> image.getString("url"), image -> image.getString("color"))
                 .containsExactly(
                         tuple("/images/catalog/men-classic-oxford-shirt-light-blue.svg",
-                                "Light blue"),
+                                "light-blue"),
                         tuple("/images/catalog/men-classic-oxford-shirt-white.svg",
-                                "White"));
+                                "white"));
         assertThat(shirt.getDate("updatedAt")).isAfter(legacyUpdatedAt);
         Document coat = product("men-wool-blend-overcoat");
         assertThat(images(coat)).extracting(image -> image.getString("url"))

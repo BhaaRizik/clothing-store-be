@@ -24,6 +24,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.clothingstore.clothing_store_be.LocalizedTestDocuments.color;
+import static com.clothingstore.clothing_store_be.LocalizedTestDocuments.english;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -60,14 +62,14 @@ class CartApiIntegrationTests {
         mongoTemplate.getCollection("products").deleteMany(new Document());
         mongoTemplate.getCollection("product_variants").deleteMany(new Document());
         mongoTemplate.getCollection("categories").insertOne(new Document("_id", CATEGORY).append("slug", "men")
-                .append("name", "Men").append("displayOrder", 1).append("active", true)
+                .append("name", english("Men")).append("displayOrder", 1).append("active", true)
                 .append("createdAt", CREATED).append("updatedAt", CREATED));
         mongoTemplate.getCollection("products").insertOne(new Document("_id", SHIRT).append("slug", "oxford-shirt")
-                .append("name", "Oxford Shirt").append("description", "Shirt").append("categoryId", CATEGORY)
+                .append("name", english("Oxford Shirt")).append("description", english("Shirt")).append("categoryId", CATEGORY)
                 .append("basePrice", Decimal128.parse("50.00")).append("salePrice", Decimal128.parse("40.00"))
                 .append("images", List.of(
-                        new Document("url", "/img/white.svg").append("alt", "White").append("color", "White"),
-                        new Document("url", "/img/blue.svg").append("alt", "Blue").append("color", "Blue")))
+                        new Document("url", "/img/white.svg").append("alt", english("White")).append("color", "white"),
+                        new Document("url", "/img/blue.svg").append("alt", english("Blue")).append("color", "blue")))
                 .append("active", true).append("featured", false)
                 .append("createdAt", CREATED).append("updatedAt", CREATED));
         mongoTemplate.getCollection("product_variants").insertMany(List.of(
@@ -78,7 +80,7 @@ class CartApiIntegrationTests {
 
     private static Document variant(ObjectId id, String sku, String size, String color, String hex, int stock) {
         return new Document("_id", id).append("productId", SHIRT).append("sku", sku).append("size", size)
-                .append("color", new Document("name", color).append("hexCode", hex))
+                .append("color", color(color.toLowerCase(), color, hex))
                 .append("stockQuantity", stock).append("active", true).append("displayOrder", 1)
                 .append("createdAt", CREATED).append("updatedAt", CREATED);
     }

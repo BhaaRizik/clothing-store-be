@@ -10,6 +10,7 @@ import org.springframework.data.mongodb.core.mapping.FieldType;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 @Document("products")
 @CompoundIndex(name = "ix_products_category_active_created", def = "{'categoryId': 1, 'active': 1, 'createdAt': -1}")
@@ -17,8 +18,8 @@ import java.util.List;
 public record Product(
         @Id String id,
         @Indexed(name = "uk_products_slug", unique = true) String slug,
-        String name,
-        String description,
+        Map<String, String> name,
+        Map<String, String> description,
         @Field(targetType = FieldType.OBJECT_ID) String categoryId,
         String brand,
         List<ProductImage> images,

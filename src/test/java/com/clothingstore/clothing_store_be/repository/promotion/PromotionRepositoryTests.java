@@ -16,6 +16,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -39,8 +40,8 @@ class PromotionRepositoryTests {
     private void insertPromotion(String title, int displayOrder, boolean active, Instant startsAt, Instant endsAt) {
         Date created = Date.from(NOW.minus(Duration.ofDays(30)));
         mongoTemplate.getCollection("promotions").insertOne(new Document("_id", new ObjectId())
-                .append("title", title).append("subtitle", null).append("imageUrl", "/images/promotions/x.svg")
-                .append("imageAlt", "Alt").append("ctaLabel", null).append("ctaUrl", null)
+                .append("title", new Document("en", title)).append("subtitle", null).append("imageUrl", "/images/promotions/x.svg")
+                .append("imageAlt", new Document("en", "Alt")).append("ctaLabel", null).append("ctaUrl", null)
                 .append("displayOrder", displayOrder).append("active", active)
                 .append("startsAt", startsAt == null ? null : Date.from(startsAt))
                 .append("endsAt", endsAt == null ? null : Date.from(endsAt))
@@ -49,12 +50,12 @@ class PromotionRepositoryTests {
 
     private void insertPromotionWithoutScheduleFields(String title, int displayOrder) {
         mongoTemplate.getCollection("promotions").insertOne(new Document("_id", new ObjectId())
-                .append("title", title).append("imageUrl", "/images/promotions/x.svg").append("imageAlt", "Alt")
+                .append("title", new Document("en", title)).append("imageUrl", "/images/promotions/x.svg").append("imageAlt", new Document("en", "Alt"))
                 .append("displayOrder", displayOrder).append("active", true));
     }
 
     private List<String> activeTitlesAtNow() {
-        return promotionRepository.findActivePromotionsAt(NOW).stream().map(Promotion::title).toList();
+        return promotionRepository.findActivePromotionsAt(NOW).stream().map(promotion -> promotion.title().get("en")).toList();
     }
 
     @Test
@@ -133,7 +134,7 @@ class PromotionRepositoryTests {
         insertPromotion("Live", 1, true, null, null);
         mongoTemplate.getCollection("promotions").insertOne(new Document("_id", new ObjectId())
                 .append("title", "No active flag").append("imageUrl", "/images/promotions/x.svg")
-                .append("imageAlt", "Alt").append("displayOrder", 0));
+                .append("imageAlt", new Document("en", "Alt")).append("displayOrder", 0));
 
         assertThat(activeTitlesAtNow()).containsExactly("Live");
     }
@@ -143,10 +144,10 @@ class PromotionRepositoryTests {
         insertPromotion("Live", 1, true, null, null);
         mongoTemplate.getCollection("promotions").insertOne(new Document("_id", new ObjectId())
                 .append("title", "String flag").append("imageUrl", "/images/promotions/x.svg")
-                .append("imageAlt", "Alt").append("displayOrder", 0).append("active", "true"));
+                .append("imageAlt", new Document("en", "Alt")).append("displayOrder", 0).append("active", "true"));
         mongoTemplate.getCollection("promotions").insertOne(new Document("_id", new ObjectId())
                 .append("title", "Null flag").append("imageUrl", "/images/promotions/x.svg")
-                .append("imageAlt", "Alt").append("displayOrder", 0).append("active", null));
+                .append("imageAlt", new Document("en", "Alt")).append("displayOrder", 0).append("active", null));
 
         assertThat(activeTitlesAtNow()).containsExactly("Live");
     }
@@ -165,20 +166,20 @@ class PromotionRepositoryTests {
 
         assertThat(promotionRepository.findActivePromotionsAt(NOW)).isEmpty();
         assertThat(promotionRepository.findActivePromotionsAt(NOW.plus(Duration.ofDays(2))))
-                .extracting(Promotion::title).containsExactly("Spring sale");
+                .extracting(promotion -> promotion.title().get("en")).containsExactly("Spring sale");
         assertThat(promotionRepository.findActivePromotionsAt(NOW.plus(Duration.ofDays(3)))).isEmpty();
     }
 
     @Test
     void mapsDocumentWithUnknownFieldsAndMissingOptionalFields() {
         mongoTemplate.getCollection("promotions").insertOne(new Document("_id", new ObjectId())
-                .append("title", "Minimal").append("imageUrl", "/images/promotions/x.svg").append("imageAlt", "Alt")
+                .append("title", new Document("en", "Minimal")).append("imageUrl", "/images/promotions/x.svg").append("imageAlt", new Document("en", "Alt"))
                 .append("displayOrder", 1).append("active", true)
                 .append("internalNote", "do not expose").append("legacyPriority", 7));
 
         Promotion promotion = promotionRepository.findActivePromotionsAt(NOW).getFirst();
 
-        assertThat(promotion.title()).isEqualTo("Minimal");
+        assertThat(promotion.title()).isEqualTo(Map.of("en", "Minimal"));
         assertThat(promotion.subtitle()).isNull();
         assertThat(promotion.ctaLabel()).isNull();
         assertThat(promotion.ctaUrl()).isNull();

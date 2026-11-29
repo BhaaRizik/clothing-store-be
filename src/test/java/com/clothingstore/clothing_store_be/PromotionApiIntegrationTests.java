@@ -23,6 +23,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
+import static com.clothingstore.clothing_store_be.LocalizedTestDocuments.english;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -47,9 +48,9 @@ class PromotionApiIntegrationTests {
             boolean active, Instant startsAt, Instant endsAt) {
         Date created = Date.from(Instant.now().minus(Duration.ofDays(30)));
         mongoTemplate.getCollection("promotions").insertOne(new Document("_id", new ObjectId())
-                .append("title", title).append("subtitle", subtitle)
-                .append("imageUrl", "/images/promotions/new-season.svg").append("imageAlt", "Alt " + title)
-                .append("ctaLabel", ctaLabel).append("ctaUrl", ctaUrl)
+                .append("title", english(title)).append("subtitle", english(subtitle))
+                .append("imageUrl", "/images/promotions/new-season.svg").append("imageAlt", english("Alt " + title))
+                .append("ctaLabel", english(ctaLabel)).append("ctaUrl", ctaUrl)
                 .append("displayOrder", displayOrder).append("active", active)
                 .append("startsAt", startsAt == null ? null : Date.from(startsAt))
                 .append("endsAt", endsAt == null ? null : Date.from(endsAt))
@@ -125,12 +126,12 @@ class PromotionApiIntegrationTests {
     void neverLeaksInternalFieldsAndToleratesUnknownOrMissingDocumentFields() {
         insertPromotion("Full", "Sub", "Shop", "/categories/women", 1, true, null, null);
         mongoTemplate.getCollection("promotions").insertOne(new Document("_id", new ObjectId())
-                .append("title", "Sparse").append("imageUrl", "/images/promotions/new-season.svg")
-                .append("imageAlt", "Alt Sparse").append("displayOrder", 2).append("active", true)
+                .append("title", english("Sparse")).append("imageUrl", "/images/promotions/new-season.svg")
+                .append("imageAlt", english("Alt Sparse")).append("displayOrder", 2).append("active", true)
                 .append("internalNote", "secret-internal-note"));
         mongoTemplate.getCollection("promotions").insertOne(new Document("_id", new ObjectId())
-                .append("title", "No active flag").append("imageUrl", "/images/promotions/new-season.svg")
-                .append("imageAlt", "Alt").append("displayOrder", 0));
+                .append("title", english("No active flag")).append("imageUrl", "/images/promotions/new-season.svg")
+                .append("imageAlt", english("Alt")).append("displayOrder", 0));
 
         HttpResponse<String> response = get("/api/v1/promotions");
 

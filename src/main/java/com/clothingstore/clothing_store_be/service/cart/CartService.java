@@ -1,6 +1,7 @@
 package com.clothingstore.clothing_store_be.service.cart;
 
 import com.clothingstore.clothing_store_be.config.CartProperties;
+import com.clothingstore.clothing_store_be.config.I18nProperties;
 import com.clothingstore.clothing_store_be.config.StoreProperties;
 import com.clothingstore.clothing_store_be.constants.CartConstants;
 import com.clothingstore.clothing_store_be.constants.LogMessages;
@@ -35,6 +36,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -54,19 +56,20 @@ public class CartService {
     private final CartProperties cartProperties;
     private final StoreProperties storeProperties;
     private final Clock clock;
+    private final I18nProperties i18nProperties;
 
-    public CartResponse createCart() {
+    public CartResponse createCart(Locale locale) {
         Instant now = clock.instant();
         Cart cart = saveCart(new Cart(UUID.randomUUID().toString(), List.of(), now, now, null));
         log.info(LogMessages.CART_CREATED);
-        return toCartResponse(cart);
+        return toCartResponse(cart, locale);
     }
 
-    public CartResponse getCart(String cartId) {
-        return toCartResponse(requireCart(cartId));
+    public CartResponse getCart(String cartId, Locale locale) {
+        return toCartResponse(requireCart(cartId), locale);
     }
 
-    public CartResponse addCartItem(String cartId, AddCartItemRequest request) {
+    public CartResponse addCartItem(String cartId, AddCartItemRequest request, Locale locale) {
         Cart cart = requireCart(cartId);
         ProductVariant variant = requireAvailableVariant(request.variantId());
         Product product = requireAvailableProduct(variant);
@@ -85,10 +88,11 @@ public class CartService {
         List<CartItem> updatedItems = existingItem
                 .map(item -> CartServiceUtils.replaceCartItem(items, updatedItem))
                 .orElseGet(() -> CartServiceUtils.appendCartItem(items, updatedItem));
-        return toCartResponse(saveCart(CartServiceUtils.withItems(cart, updatedItems, now)));
+        return toCartResponse(saveCart(CartServiceUtils.withItems(cart, updatedItems, now)), locale);
     }
 
-    public CartResponse updateCartItemQuantity(String cartId, String variantId, UpdateCartItemRequest request) {
+    public CartResponse updateCartItemQuantity(String cartId, String variantId, UpdateCartItemRequest request,
+            Locale locale) {
         Cart cart = requireCart(cartId);
         List<CartItem> items = CartServiceUtils.cartItemsOf(cart);
         CartItem existingItem = requireCartItem(items, variantId);
@@ -98,17 +102,17 @@ public class CartService {
         CartItem updatedItem = new CartItem(existingItem.productId(), existingItem.variantId(), request.quantity(),
                 CartServiceUtils.currentUnitPrice(product).orElse(null), existingItem.addedAt());
         List<CartItem> updatedItems = CartServiceUtils.replaceCartItem(items, updatedItem);
-        return toCartResponse(saveCart(CartServiceUtils.withItems(cart, updatedItems, clock.instant())));
+        return toCartResponse(saveCart(CartServiceUtils.withItems(cart, updatedItems, clock.instant())), locale);
     }
 
-    public CartResponse removeCartItem(String cartId, String variantId) {
+    public CartResponse removeCartItem(String cartId, String variantId, Locale locale) {
         Cart cart = requireCart(cartId);
         List<CartItem> items = CartServiceUtils.cartItemsOf(cart);
         CartItem existingItem = requireCartItem(items, variantId);
         List<CartItem> remainingItems = items.stream()
                 .filter(item -> !Objects.equals(item.variantId(), existingItem.variantId()))
                 .toList();
-        return toCartResponse(saveCart(CartServiceUtils.withItems(cart, remainingItems, clock.instant())));
+        return toCartResponse(saveCart(CartServiceUtils.withItems(cart, remainingItems, clock.instant())), locale);
     }
 
     private Cart requireCart(String cartId) {
@@ -151,7 +155,7 @@ public class CartService {
         }
     }
 
-    private CartResponse toCartResponse(Cart cart) {
+    private CartResponse toCartResponse(Cart cart, Locale locale) {
         List<CartItem> items = CartServiceUtils.cartItemsOf(cart).stream()
                 .sorted(Comparator.comparing(CartItem::addedAt, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
@@ -169,7 +173,7 @@ public class CartService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         return cartMapper.toCartResponse(
                 new PricedCart(cart.id(), pricedItems, itemCount, subtotal, cartProperties.maxItemQuantity()),
-                storeProperties);
+                storeProperties, locale, i18nProperties);
     }
 
     private Map<String, Product> findProductsById(List<CartItem> items) {

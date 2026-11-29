@@ -27,6 +27,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
+import java.util.Locale;
 
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
@@ -56,7 +57,7 @@ class ProductControllerTest {
 
     @Test
     void listsProductsWithDefaults() throws Exception {
-        when(productService.listProducts(null, null, 0, 20, ProductSort.NEWEST))
+        when(productService.listProducts(null, null, 0, 20, ProductSort.NEWEST, Locale.ENGLISH))
                 .thenReturn(new PageResponse<>(List.of(CARD), 0, 20, 1, 1));
 
         mockMvc.perform(get("/api/v1/products"))
@@ -80,7 +81,7 @@ class ProductControllerTest {
 
     @Test
     void passesFiltersPagingAndSort() throws Exception {
-        when(productService.listProducts("men", true, 1, 50, ProductSort.PRICE_DESC))
+        when(productService.listProducts("men", true, 1, 50, ProductSort.PRICE_DESC, Locale.ENGLISH))
                 .thenReturn(new PageResponse<>(List.of(), 1, 50, 0, 0));
 
         mockMvc.perform(get("/api/v1/products")
@@ -89,19 +90,19 @@ class ProductControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items").isEmpty());
 
-        verify(productService).listProducts("men", true, 1, 50, ProductSort.PRICE_DESC);
+        verify(productService).listProducts("men", true, 1, 50, ProductSort.PRICE_DESC, Locale.ENGLISH);
     }
 
     @ParameterizedTest
     @CsvSource({"newest, NEWEST", "name, NAME", "price_asc, PRICE_ASC", "price_desc, PRICE_DESC"})
     void mapsEverySortParameterToItsSortOption(String sortParameter, ProductSort expectedSort) throws Exception {
-        when(productService.listProducts(null, null, 0, 20, expectedSort))
+        when(productService.listProducts(null, null, 0, 20, expectedSort, Locale.ENGLISH))
                 .thenReturn(new PageResponse<>(List.of(), 0, 20, 0, 0));
 
         mockMvc.perform(get("/api/v1/products").param("sort", sortParameter))
                 .andExpect(status().isOk());
 
-        verify(productService).listProducts(null, null, 0, 20, expectedSort);
+        verify(productService).listProducts(null, null, 0, 20, expectedSort, Locale.ENGLISH);
     }
 
     @ParameterizedTest
@@ -139,7 +140,7 @@ class ProductControllerTest {
 
     @Test
     void unknownCategoryReturns404() throws Exception {
-        when(productService.listProducts(any(), any(), anyInt(), anyInt(), any()))
+        when(productService.listProducts(any(), any(), anyInt(), anyInt(), any(), any()))
                 .thenThrow(new CategoryNotFoundException());
 
         mockMvc.perform(get("/api/v1/products").param("category", "archive"))
@@ -149,7 +150,7 @@ class ProductControllerTest {
 
     @Test
     void getsProductDetails() throws Exception {
-        when(productService.getProduct("shirt")).thenReturn(new ProductDetailsResponse("p1", "shirt", "Shirt", "Nice",
+        when(productService.getProduct("shirt", Locale.ENGLISH)).thenReturn(new ProductDetailsResponse("p1", "shirt", "Shirt", "Nice",
                 null, List.of(new ProductImageResponse("http://img/1", "Front", "Blue"),
                         new ProductImageResponse("http://img/2", null, null)), new Money("49.90", "ILS"),
                 new Money("39.90", "ILS"), new CategoryReferenceResponse("men", "Men"), List.of()));
@@ -176,10 +177,10 @@ class ProductControllerTest {
 
     @Test
     void productDetailsExposeVariantsWithoutStockOrSku() throws Exception {
-        when(productService.getProduct("shirt")).thenReturn(new ProductDetailsResponse("p1", "shirt", "Shirt", "Nice",
+        when(productService.getProduct("shirt", Locale.ENGLISH)).thenReturn(new ProductDetailsResponse("p1", "shirt", "Shirt", "Nice",
                 null, List.of(), new Money("49.90", "ILS"), null, new CategoryReferenceResponse("men", "Men"),
-                List.of(new ProductVariantResponse("v1", "M", new ProductColorResponse("Blue", "#1E3A8A"), true),
-                        new ProductVariantResponse("v2", null, new ProductColorResponse("Floral print", null), false),
+                List.of(new ProductVariantResponse("v1", "M", new ProductColorResponse("blue", "Blue", "#1E3A8A"), true),
+                        new ProductVariantResponse("v2", null, new ProductColorResponse("floral-print", "Floral print", null), false),
                         new ProductVariantResponse("v3", null, null, true))));
 
         mockMvc.perform(get("/api/v1/products/shirt"))
@@ -191,7 +192,8 @@ class ProductControllerTest {
                 .andExpect(jsonPath("$.variants[0].size").value("M"))
                 .andExpect(jsonPath("$.variants[0].color.name").value("Blue"))
                 .andExpect(jsonPath("$.variants[0].color.hexCode").value("#1E3A8A"))
-                .andExpect(jsonPath("$.variants[0].color.length()").value(2))
+                .andExpect(jsonPath("$.variants[0].color.length()").value(3))
+                .andExpect(jsonPath("$.variants[0].color.code").value("blue"))
                 .andExpect(jsonPath("$.variants[0].available").value(true))
                 .andExpect(jsonPath("$.variants[1].size").value(nullValue()))
                 .andExpect(jsonPath("$.variants[1].color.hexCode").value(nullValue()))
@@ -205,7 +207,7 @@ class ProductControllerTest {
 
     @Test
     void unknownProductReturns404() throws Exception {
-        when(productService.getProduct("gone")).thenThrow(new ProductNotFoundException());
+        when(productService.getProduct("gone", Locale.ENGLISH)).thenThrow(new ProductNotFoundException());
 
         mockMvc.perform(get("/api/v1/products/gone"))
                 .andExpect(status().isNotFound())

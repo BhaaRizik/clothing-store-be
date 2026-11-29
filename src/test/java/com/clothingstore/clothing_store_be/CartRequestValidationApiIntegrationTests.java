@@ -25,6 +25,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.clothingstore.clothing_store_be.LocalizedTestDocuments.color;
+import static com.clothingstore.clothing_store_be.LocalizedTestDocuments.english;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
@@ -56,10 +58,10 @@ class CartRequestValidationApiIntegrationTests {
         mongoTemplate.getCollection("products").deleteMany(new Document());
         mongoTemplate.getCollection("product_variants").deleteMany(new Document());
         mongoTemplate.getCollection("categories").insertOne(new Document("_id", CATEGORY).append("slug", "outerwear")
-                .append("name", "Outerwear").append("displayOrder", 1).append("active", true)
+                .append("name", english("Outerwear")).append("displayOrder", 1).append("active", true)
                 .append("createdAt", CREATED).append("updatedAt", CREATED));
         mongoTemplate.getCollection("products").insertOne(new Document("_id", JACKET).append("slug", "rain-jacket")
-                .append("name", "Rain Jacket").append("description", "Jacket").append("categoryId", CATEGORY)
+                .append("name", english("Rain Jacket")).append("description", english("Jacket")).append("categoryId", CATEGORY)
                 .append("basePrice", Decimal128.parse("120.00")).append("images", List.of())
                 .append("active", true).append("featured", false)
                 .append("createdAt", CREATED).append("updatedAt", CREATED));
@@ -71,7 +73,7 @@ class CartRequestValidationApiIntegrationTests {
 
     private static Document variant(ObjectId id, String sku, String size, int stock) {
         return new Document("_id", id).append("productId", JACKET).append("sku", sku).append("size", size)
-                .append("color", new Document("name", "Black").append("hexCode", "#000000"))
+                .append("color", color("black", "Black", "#000000"))
                 .append("stockQuantity", stock).append("active", true).append("displayOrder", 1)
                 .append("createdAt", CREATED).append("updatedAt", CREATED);
     }

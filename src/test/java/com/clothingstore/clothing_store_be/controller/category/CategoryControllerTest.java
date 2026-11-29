@@ -13,6 +13,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
+import java.util.Locale;
 
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -32,7 +33,7 @@ class CategoryControllerTest {
 
     @Test
     void listsCategories() throws Exception {
-        when(categoryService.listActiveCategories()).thenReturn(List.of(
+        when(categoryService.listActiveCategories(Locale.ENGLISH)).thenReturn(List.of(
                 new CategoryResponse("c1", "men", "Men", "Desc", "http://img", 1),
                 new CategoryResponse("c2", "kids", "Kids", null, null, 3)));
 
@@ -52,7 +53,7 @@ class CategoryControllerTest {
 
     @Test
     void getsCategoryBySlug() throws Exception {
-        when(categoryService.getActiveCategory("men")).thenReturn(new CategoryResponse("c1", "men", "Men", null, null, 1));
+        when(categoryService.getActiveCategory("men", Locale.ENGLISH)).thenReturn(new CategoryResponse("c1", "men", "Men", null, null, 1));
 
         mockMvc.perform(get("/api/v1/categories/men"))
                 .andExpect(status().isOk())
@@ -61,7 +62,7 @@ class CategoryControllerTest {
 
     @Test
     void unknownCategoryReturns404ProblemDetail() throws Exception {
-        when(categoryService.getActiveCategory("archive")).thenThrow(new CategoryNotFoundException());
+        when(categoryService.getActiveCategory("archive", Locale.ENGLISH)).thenThrow(new CategoryNotFoundException());
 
         mockMvc.perform(get("/api/v1/categories/archive"))
                 .andExpect(status().isNotFound())
@@ -72,7 +73,7 @@ class CategoryControllerTest {
 
     @Test
     void unexpectedErrorReturnsGeneric500WithoutInternals() throws Exception {
-        when(categoryService.listActiveCategories()).thenThrow(new IllegalStateException("secret internal detail"));
+        when(categoryService.listActiveCategories(Locale.ENGLISH)).thenThrow(new IllegalStateException("secret internal detail"));
 
         mockMvc.perform(get("/api/v1/categories"))
                 .andExpect(status().isInternalServerError())
@@ -83,7 +84,7 @@ class CategoryControllerTest {
 
     @Test
     void corsAllowsConfiguredOrigin() throws Exception {
-        when(categoryService.listActiveCategories()).thenReturn(List.of());
+        when(categoryService.listActiveCategories(Locale.ENGLISH)).thenReturn(List.of());
 
         mockMvc.perform(get("/api/v1/categories").header(HttpHeaders.ORIGIN, "http://localhost:5173"))
                 .andExpect(status().isOk())

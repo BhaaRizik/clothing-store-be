@@ -13,6 +13,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
+import java.util.Locale;
 
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -36,7 +37,7 @@ class CartControllerConfiguredQuantityTest {
 
     @Test
     void configuredMaximumIsAcceptedInclusive() throws Exception {
-        when(cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 3)))
+        when(cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 3), Locale.ENGLISH))
                 .thenReturn(new CartResponse(CART_ID, List.of(), 3, new Money("0.00", "ILS"), 3));
 
         mockMvc.perform(post("/api/v1/cart/items").header("X-Cart-Id", CART_ID)

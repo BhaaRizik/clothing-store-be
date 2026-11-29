@@ -1,4 +1,10 @@
 package com.clothingstore.clothing_store_be.dto.product;
 
-public record ProductImageResponse(String url, String alt, String color) {
+import io.swagger.v3.oas.annotations.media.Schema;
+
+public record ProductImageResponse(
+        String url,
+        String alt,
+        @Schema(example = "light-blue", description = "Code of the variant color shown in the image, or null")
+        String color) {
 }

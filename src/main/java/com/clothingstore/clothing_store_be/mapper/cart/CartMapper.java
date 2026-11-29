@@ -1,9 +1,11 @@
 package com.clothingstore.clothing_store_be.mapper.cart;
 
+import com.clothingstore.clothing_store_be.config.I18nProperties;
 import com.clothingstore.clothing_store_be.config.StoreProperties;
 import com.clothingstore.clothing_store_be.dto.cart.CartItemResponse;
 import com.clothingstore.clothing_store_be.dto.cart.CartResponse;
 import com.clothingstore.clothing_store_be.dto.common.ImageResponse;
+import com.clothingstore.clothing_store_be.mapper.common.LocalizedTextMapper;
 import com.clothingstore.clothing_store_be.mapper.common.MoneyMapper;
 import com.clothingstore.clothing_store_be.mapper.product.ProductVariantMapper;
 import com.clothingstore.clothing_store_be.model.cart.PricedCart;
@@ -19,14 +21,16 @@ import org.mapstruct.Mapping;
 import org.mapstruct.Named;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 
 @Mapper(componentModel = "spring", injectionStrategy = InjectionStrategy.CONSTRUCTOR,
-        uses = {MoneyMapper.class, ProductVariantMapper.class})
+        uses = {MoneyMapper.class, LocalizedTextMapper.class, ProductVariantMapper.class})
 public interface CartMapper {
 
-    CartResponse toCartResponse(PricedCart pricedCart, @Context StoreProperties storeProperties);
+    CartResponse toCartResponse(PricedCart pricedCart, @Context StoreProperties storeProperties, @Context Locale locale,
+            @Context I18nProperties i18nProperties);
 
     @Mapping(target = "variantId", source = "item.variantId")
     @Mapping(target = "productId", source = "item.productId")
@@ -36,35 +40,38 @@ public interface CartMapper {
     @Mapping(target = "size", source = "variant.size")
     @Mapping(target = "color", source = "variant.color")
     @Mapping(target = "quantity", source = "item.quantity")
-    CartItemResponse toCartItemResponse(PricedCartItem pricedCartItem, @Context StoreProperties storeProperties);
+    CartItemResponse toCartItemResponse(PricedCartItem pricedCartItem, @Context StoreProperties storeProperties,
+            @Context Locale locale, @Context I18nProperties i18nProperties);
 
-    ImageResponse toCartItemImageResponse(ProductImage productImage);
+    ImageResponse toCartItemImageResponse(ProductImage productImage, @Context Locale locale,
+            @Context I18nProperties i18nProperties);
 
     default List<CartItemResponse> toCartItemResponses(List<PricedCartItem> pricedCartItems,
-            @Context StoreProperties storeProperties) {
+            @Context StoreProperties storeProperties, @Context Locale locale, @Context I18nProperties i18nProperties) {
         return Optional.ofNullable(pricedCartItems)
                 .orElseGet(List::of)
                 .stream()
-                .map(pricedCartItem -> toCartItemResponse(pricedCartItem, storeProperties))
+                .map(pricedCartItem -> toCartItemResponse(pricedCartItem, storeProperties, locale, i18nProperties))
                 .toList();
     }
 
     @Named("toCartItemImage")
-    default ImageResponse toCartItemImage(PricedCartItem pricedCartItem) {
+    default ImageResponse toCartItemImage(PricedCartItem pricedCartItem, @Context Locale locale,
+            @Context I18nProperties i18nProperties) {
         List<ProductImage> images = Optional.ofNullable(pricedCartItem.product())
                 .map(Product::images)
                 .orElseGet(List::of)
                 .stream()
                 .filter(Objects::nonNull)
                 .toList();
-        Optional<String> variantColorName = Optional.ofNullable(pricedCartItem.variant())
+        Optional<String> variantColorCode = Optional.ofNullable(pricedCartItem.variant())
                 .map(ProductVariant::color)
-                .map(ProductColor::name);
-        return variantColorName
-                .flatMap(colorName -> images.stream().filter(image -> colorName.equals(image.color())).findFirst())
+                .map(ProductColor::code);
+        return variantColorCode
+                .flatMap(colorCode -> images.stream().filter(image -> colorCode.equals(image.color())).findFirst())
                 .or(() -> images.stream().filter(image -> image.color() == null).findFirst())
                 .or(() -> images.stream().findFirst())
-                .map(this::toCartItemImageResponse)
+                .map(productImage -> toCartItemImageResponse(productImage, locale, i18nProperties))
                 .orElse(null);
     }
 }

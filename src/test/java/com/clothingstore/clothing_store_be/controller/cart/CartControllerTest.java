@@ -29,9 +29,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.util.List;
+import java.util.Locale;
 
-import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verify;
@@ -54,7 +55,7 @@ class CartControllerTest {
     private static final String VARIANT_ID = "650000000000000000000c01";
     private static final CartItemResponse LINE = new CartItemResponse(VARIANT_ID, "650000000000000000000b01",
             "oxford-shirt", "Oxford Shirt", new ImageResponse("/img/blue.svg", "Blue"), "M",
-            new ProductColorResponse("Blue", "#0000FF"), 2, new Money("40.00", "ILS"), new Money("50.00", "ILS"),
+            new ProductColorResponse("blue", "Blue", "#0000FF"), 2, new Money("40.00", "ILS"), new Money("50.00", "ILS"),
             new Money("80.00", "ILS"), CartItemStatus.AVAILABLE, false);
     private static final CartResponse CART = new CartResponse(CART_ID, List.of(LINE), 2, new Money("80.00", "ILS"), 10);
     private static final CartResponse EMPTY_CART = new CartResponse(CART_ID, List.of(), 0, new Money("0.00", "ILS"), 10);
@@ -74,7 +75,7 @@ class CartControllerTest {
 
     @Test
     void createCartReturns201WithLocationAndEmptyCart() throws Exception {
-        when(cartService.createCart()).thenReturn(EMPTY_CART);
+        when(cartService.createCart(Locale.ENGLISH)).thenReturn(EMPTY_CART);
 
         mockMvc.perform(post("/api/v1/cart"))
                 .andExpect(status().isCreated())
@@ -90,7 +91,7 @@ class CartControllerTest {
 
     @Test
     void getCartReturnsFullContract() throws Exception {
-        when(cartService.getCart(CART_ID)).thenReturn(CART);
+        when(cartService.getCart(CART_ID, Locale.ENGLISH)).thenReturn(CART);
 
         mockMvc.perform(get("/api/v1/cart").header("X-Cart-Id", CART_ID))
                 .andExpect(status().isOk())
@@ -105,6 +106,7 @@ class CartControllerTest {
                 .andExpect(jsonPath("$.items[0].productName").value("Oxford Shirt"))
                 .andExpect(jsonPath("$.items[0].image.url").value("/img/blue.svg"))
                 .andExpect(jsonPath("$.items[0].size").value("M"))
+                .andExpect(jsonPath("$.items[0].color.code").value("blue"))
                 .andExpect(jsonPath("$.items[0].color.name").value("Blue"))
                 .andExpect(jsonPath("$.items[0].color.hexCode").value("#0000FF"))
                 .andExpect(jsonPath("$.items[0].quantity").value(2))
@@ -136,7 +138,7 @@ class CartControllerTest {
     @ParameterizedTest
     @ValueSource(strings = {"not-a-uuid", "3f2b8c1e-9a4d-4e7b-8c2a-000000000000"})
     void malformedOrUnknownCartIdReturnsSame404(String cartId) throws Exception {
-        when(cartService.getCart(cartId)).thenThrow(new CartNotFoundException());
+        when(cartService.getCart(cartId, Locale.ENGLISH)).thenThrow(new CartNotFoundException());
 
         expectProblem(mockMvc.perform(get("/api/v1/cart").header("X-Cart-Id", cartId)), 404, "CART_NOT_FOUND");
         mockMvc.perform(get("/api/v1/cart").header("X-Cart-Id", cartId))
@@ -145,7 +147,7 @@ class CartControllerTest {
 
     @Test
     void addItemPassesRequestAndIgnoresClientPrices() throws Exception {
-        when(cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 2))).thenReturn(CART);
+        when(cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 2), Locale.ENGLISH)).thenReturn(CART);
 
         mockMvc.perform(post("/api/v1/cart/items").header("X-Cart-Id", CART_ID)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -153,7 +155,7 @@ class CartControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].unitPrice.amount").value("40.00"));
 
-        verify(cartService).addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 2));
+        verify(cartService).addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 2), Locale.ENGLISH);
     }
 
     @ParameterizedTest
@@ -196,7 +198,7 @@ class CartControllerTest {
     @Test
     void uppercaseHexVariantIdIsWellFormed() throws Exception {
         String uppercaseVariantId = VARIANT_ID.toUpperCase();
-        when(cartService.addCartItem(CART_ID, new AddCartItemRequest(uppercaseVariantId, 1))).thenReturn(CART);
+        when(cartService.addCartItem(CART_ID, new AddCartItemRequest(uppercaseVariantId, 1), Locale.ENGLISH)).thenReturn(CART);
 
         mockMvc.perform(post("/api/v1/cart/items").header("X-Cart-Id", CART_ID)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -251,7 +253,7 @@ class CartControllerTest {
 
     @Test
     void clientPriceAndTotalFieldsAreIgnored() throws Exception {
-        when(cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 2))).thenReturn(CART);
+        when(cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 2), Locale.ENGLISH)).thenReturn(CART);
 
         mockMvc.perform(post("/api/v1/cart/items").header("X-Cart-Id", CART_ID)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -262,7 +264,7 @@ class CartControllerTest {
                 .andExpect(jsonPath("$.items[0].unitPrice.amount").value("40.00"))
                 .andExpect(jsonPath("$.subtotal.amount").value("80.00"));
 
-        verify(cartService).addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 2));
+        verify(cartService).addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 2), Locale.ENGLISH);
     }
 
     @Test
@@ -323,7 +325,7 @@ class CartControllerTest {
 
     @Test
     void configuredMaximumQuantityIsAccepted() throws Exception {
-        when(cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 10))).thenReturn(CART);
+        when(cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 10), Locale.ENGLISH)).thenReturn(CART);
 
         mockMvc.perform(post("/api/v1/cart/items").header("X-Cart-Id", CART_ID)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -334,7 +336,7 @@ class CartControllerTest {
     @Test
     void addItemConflictsMapTo409WithCodes() throws Exception {
         String body = "{\"variantId\":\"" + VARIANT_ID + "\",\"quantity\":1}";
-        when(cartService.addCartItem(anyString(), any(AddCartItemRequest.class)))
+        when(cartService.addCartItem(anyString(), any(AddCartItemRequest.class), any()))
                 .thenThrow(new VariantUnavailableException())
                 .thenThrow(new InsufficientStockException())
                 .thenThrow(new CartConflictException(new OptimisticLockingFailureException("stale")))
@@ -353,7 +355,7 @@ class CartControllerTest {
 
     @Test
     void itemLimitConflictIncludesMaxItemQuantity() throws Exception {
-        when(cartService.addCartItem(anyString(), any(AddCartItemRequest.class)))
+        when(cartService.addCartItem(anyString(), any(AddCartItemRequest.class), any()))
                 .thenThrow(new CartItemLimitExceededException(10));
 
         ResultActions result = mockMvc.perform(post("/api/v1/cart/items").header("X-Cart-Id", CART_ID)
@@ -365,7 +367,7 @@ class CartControllerTest {
 
     @Test
     void insufficientStockMessageDoesNotRevealStock() throws Exception {
-        when(cartService.addCartItem(anyString(), any(AddCartItemRequest.class)))
+        when(cartService.addCartItem(anyString(), any(AddCartItemRequest.class), any()))
                 .thenThrow(new InsufficientStockException());
 
         mockMvc.perform(post("/api/v1/cart/items").header("X-Cart-Id", CART_ID)
@@ -375,7 +377,7 @@ class CartControllerTest {
 
     @Test
     void patchSetsQuantity() throws Exception {
-        when(cartService.updateCartItemQuantity(CART_ID, VARIANT_ID, new UpdateCartItemRequest(3))).thenReturn(CART);
+        when(cartService.updateCartItemQuantity(CART_ID, VARIANT_ID, new UpdateCartItemRequest(3), Locale.ENGLISH)).thenReturn(CART);
 
         mockMvc.perform(patch("/api/v1/cart/items/" + VARIANT_ID).header("X-Cart-Id", CART_ID)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"quantity\":3}"))
@@ -394,7 +396,7 @@ class CartControllerTest {
 
     @Test
     void patchOfUnknownLineReturns404CartItemNotFound() throws Exception {
-        when(cartService.updateCartItemQuantity(anyString(), anyString(), any(UpdateCartItemRequest.class)))
+        when(cartService.updateCartItemQuantity(anyString(), anyString(), any(UpdateCartItemRequest.class), any()))
                 .thenThrow(new CartItemNotFoundException());
 
         expectProblem(mockMvc.perform(patch("/api/v1/cart/items/not-an-object-id").header("X-Cart-Id", CART_ID)
@@ -403,7 +405,7 @@ class CartControllerTest {
 
     @Test
     void deleteRemovesLine() throws Exception {
-        when(cartService.removeCartItem(CART_ID, VARIANT_ID)).thenReturn(EMPTY_CART);
+        when(cartService.removeCartItem(CART_ID, VARIANT_ID, Locale.ENGLISH)).thenReturn(EMPTY_CART);
 
         mockMvc.perform(delete("/api/v1/cart/items/" + VARIANT_ID).header("X-Cart-Id", CART_ID))
                 .andExpect(status().isOk())
@@ -413,7 +415,7 @@ class CartControllerTest {
 
     @Test
     void deleteOfUnknownLineReturns404AndConflictReturns409() throws Exception {
-        when(cartService.removeCartItem(CART_ID, VARIANT_ID))
+        when(cartService.removeCartItem(CART_ID, VARIANT_ID, Locale.ENGLISH))
                 .thenThrow(new CartItemNotFoundException())
                 .thenThrow(new CartConflictException(new OptimisticLockingFailureException("stale")));
 

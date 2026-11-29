@@ -20,6 +20,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.util.Locale;
+
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
@@ -106,7 +108,7 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void dataStoreFailureReturns503ServiceUnavailableWithoutInternals() throws Exception {
-        when(categoryService.listActiveCategories()).thenThrow(
+        when(categoryService.listActiveCategories(Locale.ENGLISH)).thenThrow(
                 new DataAccessResourceFailureException("mongodb://admin:secret@cluster0.example.net timed out"));
 
         expectProblem(mockMvc.perform(get("/api/v1/categories")), 503, "SERVICE_UNAVAILABLE",
@@ -118,7 +120,7 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void unwrappedMongoTimeoutReturns503ServiceUnavailable() throws Exception {
-        when(categoryService.listActiveCategories()).thenThrow(new MongoTimeoutException("cluster0 timed out"));
+        when(categoryService.listActiveCategories(Locale.ENGLISH)).thenThrow(new MongoTimeoutException("cluster0 timed out"));
 
         expectProblem(mockMvc.perform(get("/api/v1/categories")), 503, "SERVICE_UNAVAILABLE",
                 "Service unavailable", "The service is temporarily unavailable. Please try again later.")
@@ -127,7 +129,7 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void unwrappedMongoSocketFailureReturns503ServiceUnavailable() throws Exception {
-        when(cartService.getCart(anyString())).thenThrow(
+        when(cartService.getCart(anyString(), any())).thenThrow(
                 new MongoSocketException("socket closed", new ServerAddress("cluster0.example.net")));
 
         expectProblem(mockMvc.perform(get("/api/v1/cart").header("X-Cart-Id", CART_ID)), 503,
@@ -138,7 +140,7 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void unexpectedRuntimeExceptionReturns500WithoutMessageOrClassName() throws Exception {
-        when(categoryService.listActiveCategories()).thenThrow(new RuntimeException("secret internal detail"));
+        when(categoryService.listActiveCategories(Locale.ENGLISH)).thenThrow(new RuntimeException("secret internal detail"));
 
         expectProblem(mockMvc.perform(get("/api/v1/categories")), 500, "INTERNAL_ERROR",
                 "Internal server error", "An unexpected error occurred. Please try again later.")
@@ -159,7 +161,7 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void resourceNotFoundKeepsExisting404Contract() throws Exception {
-        when(categoryService.getActiveCategory("archive")).thenThrow(new CategoryNotFoundException());
+        when(categoryService.getActiveCategory("archive", Locale.ENGLISH)).thenThrow(new CategoryNotFoundException());
 
         expectProblem(mockMvc.perform(get("/api/v1/categories/archive")), 404, "CATEGORY_NOT_FOUND",
                 "Resource not found", "Category not found.");
@@ -167,7 +169,7 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void conflictKeepsExisting409Contract() throws Exception {
-        when(cartService.addCartItem(anyString(), any())).thenThrow(new InsufficientStockException());
+        when(cartService.addCartItem(anyString(), any(), any())).thenThrow(new InsufficientStockException());
 
         expectProblem(mockMvc.perform(post("/api/v1/cart/items").header("X-Cart-Id", CART_ID)
                         .contentType(MediaType.APPLICATION_JSON).content(VALID_ADD_ITEM_BODY)),

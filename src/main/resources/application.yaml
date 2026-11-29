@@ -25,6 +25,9 @@ app:
   cart:
     max-item-quantity: ${CART_MAX_ITEM_QUANTITY:10}
     inactive-cart-expiry: ${CART_INACTIVE_EXPIRY:30d}
+  i18n:
+    supported-languages: ${I18N_SUPPORTED_LANGUAGES:he,en,ar}
+    fallback-language: ${I18N_FALLBACK_LANGUAGE:en}
   errors:
     status-codes:
       NOT_FOUND: ROUTE_NOT_FOUND

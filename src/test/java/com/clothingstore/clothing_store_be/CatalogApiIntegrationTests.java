@@ -38,6 +38,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static com.clothingstore.clothing_store_be.LocalizedTestDocuments.english;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
@@ -102,19 +103,20 @@ class CatalogApiIntegrationTests {
                 category(WOMEN, "women", "Women", null, 2, true, null),
                 category(ACCESSORIES, "accessories", "Accessories", null, 1, true, null),
                 category(ARCHIVE, "archive", "Archive", "Retired", 0, false, null)));
-        mongoTemplate.insert(new Category(KIDS.toHexString(), "kids", "Kids", null, null, null, 2, true, BASE, BASE));
+        mongoTemplate.insert(new Category(KIDS.toHexString(), "kids", Map.of("en", "Kids"), null, null, null, 2, true, BASE, BASE));
 
         mongoTemplate.getCollection("products").insertMany(List.of(
                 product(SHIRT, "men-shirt", "Classic Shirt", MEN, "Acme", "49.90", "39.90", true, true, 2,
                         List.of(image("https://img.example/shirt-front.jpg", "Front"),
-                                image("https://img.example/shirt-back.jpg", "Back").append("color", "Blue"))),
+                                image("https://img.example/shirt-back.jpg", "Back").append("color", "blue"))),
                 product(COAT, "men-coat", "Wool Coat", MEN, null, "189", null, true, false, 20, null),
                 product(SOCKS, "men-socks", "Ankle Socks", MEN, null, "10.5", null, true, false, 3, List.of()),
                 product(RETIRED, "men-retired", "Retired Tee", MEN, null, "5.00", null, false, true, 0, List.of()),
                 product(DRESS, "women-dress", "Summer Dress", WOMEN, null, "9.99", null, true, true, 5,
                         List.of(image("https://img.example/dress.jpg", "Dress")))));
-        mongoTemplate.insert(new Product(TEE_A.toHexString(), "kids-tee-a", "Basic Tee", "Tee", KIDS.toHexString(), null,
-                List.of(new ProductImage("https://img.example/tee-a.jpg", "Tee A", "Red")), new BigDecimal("25.00"), null,
+        mongoTemplate.insert(new Product(TEE_A.toHexString(), "kids-tee-a", Map.of("en", "Basic Tee"),
+                Map.of("en", "Tee"), KIDS.toHexString(), null,
+                List.of(new ProductImage("https://img.example/tee-a.jpg", Map.of("en", "Tee A"), "red")), new BigDecimal("25.00"), null,
                 true, false, daysAgo(1), daysAgo(1)));
         mongoTemplate.getCollection("products").insertOne(
                 product(TEE_B, "kids-tee-b", "Basic Tee", KIDS, null, "25.00", null, true, false, 1, List.of()));
@@ -128,7 +130,7 @@ class CatalogApiIntegrationTests {
     }
 
     private static Document color(String name, String hexCode) {
-        return new Document("name", name).append("hexCode", hexCode);
+        return new Document("code", name.toLowerCase()).append("name", english(name)).append("hexCode", hexCode);
     }
 
     private static Document variant(ObjectId id, ObjectId productId, String sku, String size, Document color,
@@ -152,13 +154,13 @@ class CatalogApiIntegrationTests {
     }
 
     private static Document image(String url, String alt) {
-        return new Document("url", url).append("alt", alt);
+        return new Document("url", url).append("alt", english(alt));
     }
 
     private static Document category(ObjectId id, String slug, String name, String description, int order,
             boolean active, String imageUrl) {
         Date created = Date.from(BASE);
-        return new Document("_id", id).append("slug", slug).append("name", name).append("description", description)
+        return new Document("_id", id).append("slug", slug).append("name", english(name)).append("description", english(description))
                 .append("parentId", null).append("imageUrl", imageUrl).append("displayOrder", order)
                 .append("active", active).append("createdAt", created).append("updatedAt", created);
     }
@@ -166,8 +168,8 @@ class CatalogApiIntegrationTests {
     private static Document product(ObjectId id, String slug, String name, ObjectId categoryId, String brand,
             String basePrice, String salePrice, boolean active, boolean featured, int ageDays, List<Document> images) {
         Date created = Date.from(daysAgo(ageDays));
-        Document doc = new Document("_id", id).append("slug", slug).append("name", name)
-                .append("description", "Description of " + name).append("categoryId", categoryId).append("brand", brand)
+        Document doc = new Document("_id", id).append("slug", slug).append("name", english(name))
+                .append("description", english("Description of " + name)).append("categoryId", categoryId).append("brand", brand)
                 .append("basePrice", Decimal128.parse(basePrice))
                 .append("salePrice", salePrice == null ? null : Decimal128.parse(salePrice))
                 .append("active", active).append("featured", featured)
@@ -641,7 +643,7 @@ class CatalogApiIntegrationTests {
             assertThat(response.<String>read("$.brand")).isEqualTo("Acme");
             assertThat(response.<List<Map<String, Object>>>read("$.images")).containsExactly(
                     imageJson("https://img.example/shirt-front.jpg", "Front", null),
-                    imageJson("https://img.example/shirt-back.jpg", "Back", "Blue"));
+                    imageJson("https://img.example/shirt-back.jpg", "Back", "blue"));
             assertThat(response.<Map<String, Object>>read("$.price")).isEqualTo(Map.of("amount", "49.90", "currency", "ILS"));
             assertThat(response.<Map<String, Object>>read("$.salePrice")).isEqualTo(Map.of("amount", "39.90", "currency", "ILS"));
             assertThat(response.<Map<String, Object>>read("$.category")).isEqualTo(Map.of("slug", "men", "name", "Men"));
@@ -658,7 +660,7 @@ class CatalogApiIntegrationTests {
             assertThat(response.<Map<String, Object>>read("$.variants[0]")).containsOnlyKeys("id", "size", "color", "available");
             assertThat(response.<String>read("$.variants[0].size")).isEqualTo("S");
             assertThat(response.<Map<String, Object>>read("$.variants[0].color"))
-                    .isEqualTo(Map.of("name", "Blue", "hexCode", "#1E3A8A"));
+                    .isEqualTo(Map.of("code", "blue", "name", "Blue", "hexCode", "#1E3A8A"));
             assertThat(response.<List<Boolean>>read("$.variants[*].available")).containsExactly(true, false, true);
             assertThat(response.<Map<String, Object>>read("$.variants[2]")).containsKeys("size", "color");
             assertThat(response.<Object>read("$.variants[2].size")).isNull();
@@ -682,10 +684,10 @@ class CatalogApiIntegrationTests {
         }
 
         @Test
-        void imageColorTagMatchesAVariantColorName() {
+        void imageColorTagMatchesAVariantColorCode() {
             Response response = get("/api/v1/products/men-shirt");
 
-            assertThat(response.<List<String>>read("$.variants[*].color.name")).contains(
+            assertThat(response.<List<String>>read("$.variants[*].color.code")).contains(
                     response.<String>read("$.images[1].color"));
         }
 
@@ -737,7 +739,7 @@ class CatalogApiIntegrationTests {
             assertThat(response.<String>read("$.price.amount")).isEqualTo("25.00");
             assertThat(response.<Map<String, Object>>read("$.category")).isEqualTo(Map.of("slug", "kids", "name", "Kids"));
             assertThat(response.<Map<String, Object>>read("$.images[0]"))
-                    .isEqualTo(imageJson("https://img.example/tee-a.jpg", "Tee A", "Red"));
+                    .isEqualTo(imageJson("https://img.example/tee-a.jpg", "Tee A", "red"));
         }
 
         @Test

@@ -1,4 +1,6 @@
 package com.clothingstore.clothing_store_be.model.product;
 
-public record ProductColor(String name, String hexCode) {
+import java.util.Map;
+
+public record ProductColor(String code, Map<String, String> name, String hexCode) {
 }

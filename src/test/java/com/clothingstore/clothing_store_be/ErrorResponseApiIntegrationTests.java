@@ -24,6 +24,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.clothingstore.clothing_store_be.LocalizedTestDocuments.color;
+import static com.clothingstore.clothing_store_be.LocalizedTestDocuments.english;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -55,24 +57,24 @@ class ErrorResponseApiIntegrationTests {
         List.of("carts", "categories", "products", "product_variants")
                 .forEach(collection -> mongoTemplate.getCollection(collection).deleteMany(new Document()));
         mongoTemplate.getCollection("categories").insertOne(new Document("_id", CATEGORY).append("slug", "men")
-                .append("name", "Men").append("displayOrder", 1).append("active", true)
+                .append("name", english("Men")).append("displayOrder", 1).append("active", true)
                 .append("createdAt", CREATED).append("updatedAt", CREATED));
         mongoTemplate.getCollection("products").insertMany(List.of(
                 product(SHIRT, "oxford-shirt", CATEGORY),
                 product(ORPHAN_PRODUCT, "orphan-shirt", ORPHAN_CATEGORY)));
         mongoTemplate.getCollection("product_variants").insertOne(new Document("_id", SHIRT_BLUE_M)
                 .append("productId", SHIRT).append("sku", "ERR-BLU-M").append("size", "M")
-                .append("color", new Document("name", "Blue").append("hexCode", "#0000FF"))
+                .append("color", color("blue", "Blue", "#0000FF"))
                 .append("stockQuantity", 2).append("active", true).append("displayOrder", 1)
                 .append("createdAt", CREATED).append("updatedAt", CREATED));
     }
 
     private static Document product(ObjectId id, String slug, ObjectId categoryId) {
-        return new Document("_id", id).append("slug", slug).append("name", "Oxford Shirt")
-                .append("description", "Shirt").append("categoryId", categoryId)
+        return new Document("_id", id).append("slug", slug).append("name", english("Oxford Shirt"))
+                .append("description", english("Shirt")).append("categoryId", categoryId)
                 .append("basePrice", Decimal128.parse("50.00"))
-                .append("images", List.of(new Document("url", "/img/blue.svg").append("alt", "Blue")
-                        .append("color", "Blue")))
+                .append("images", List.of(new Document("url", "/img/blue.svg").append("alt", english("Blue"))
+                        .append("color", "blue")))
                 .append("active", true).append("featured", false)
                 .append("createdAt", CREATED).append("updatedAt", CREATED);
     }

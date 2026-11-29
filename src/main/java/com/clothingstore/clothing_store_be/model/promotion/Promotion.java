@@ -5,16 +5,17 @@ import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
+import java.util.Map;
 
 @Document("promotions")
 @CompoundIndex(name = "ix_promotions_active_order", def = "{'active': 1, 'displayOrder': 1}")
 public record Promotion(
         @Id String id,
-        String title,
-        String subtitle,
+        Map<String, String> title,
+        Map<String, String> subtitle,
         String imageUrl,
-        String imageAlt,
-        String ctaLabel,
+        Map<String, String> imageAlt,
+        Map<String, String> ctaLabel,
         String ctaUrl,
         int displayOrder,
         boolean active,

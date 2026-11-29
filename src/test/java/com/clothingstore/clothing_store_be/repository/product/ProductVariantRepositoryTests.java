@@ -18,6 +18,7 @@ import org.springframework.test.context.ActiveProfiles;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -52,7 +53,8 @@ class ProductVariantRepositoryTests {
     }
 
     private static Document color(String name, String hexCode) {
-        return new Document("name", name).append("hexCode", hexCode);
+        return new Document("code", name.toLowerCase().replace(' ', '-')).append("name", new Document("en", name))
+                .append("hexCode", hexCode);
     }
 
     private static Document variant(ObjectId id, ObjectId productId, String sku, String size, Document color,
@@ -81,7 +83,7 @@ class ProductVariantRepositoryTests {
                 .findByProductIdAndActiveTrueOrderByDisplayOrderAscIdAsc(dressId.toHexString());
 
         assertThat(variants).singleElement().satisfies(variant -> {
-            assertThat(variant.color()).isEqualTo(new ProductColor("Floral print", null));
+            assertThat(variant.color()).isEqualTo(new ProductColor("floral-print", Map.of("en", "Floral print"), null));
             assertThat(variant.size()).isEqualTo("M");
             assertThat(variant.stockQuantity()).isEqualTo(1);
         });

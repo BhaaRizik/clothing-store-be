@@ -25,6 +25,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.stream.IntStream;
 
+import static com.clothingstore.clothing_store_be.LocalizedTestDocuments.color;
+import static com.clothingstore.clothing_store_be.LocalizedTestDocuments.english;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
@@ -60,26 +62,26 @@ class CartAcceptanceApiIntegrationTests {
         List.of("carts", "categories", "products", "product_variants")
                 .forEach(collection -> mongoTemplate.getCollection(collection).deleteMany(new Document()));
         mongoTemplate.getCollection("categories").insertOne(new Document("_id", CATEGORY).append("slug", "unisex")
-                .append("name", "Unisex").append("displayOrder", 1).append("active", true)
+                .append("name", english("Unisex")).append("displayOrder", 1).append("active", true)
                 .append("createdAt", CREATED).append("updatedAt", CREATED));
         mongoTemplate.getCollection("products").insertMany(List.of(
                 product(TEE, "basic-tee", "Basic Tee", "49.90", null,
-                        List.of(new Document("url", "/img/tee.svg").append("alt", "Tee"),
-                                new Document("url", "/img/tee-red.svg").append("alt", "Red tee").append("color", "Red"))),
+                        List.of(new Document("url", "/img/tee.svg").append("alt", english("Tee")),
+                                new Document("url", "/img/tee-red.svg").append("alt", english("Red tee")).append("color", "red"))),
                 product(JACKET, "rain-jacket", "Rain Jacket", "99.90", "79.90",
-                        List.of(new Document("url", "/img/jacket.svg").append("alt", "Jacket").append("color", "Black"))),
+                        List.of(new Document("url", "/img/jacket.svg").append("alt", english("Jacket")).append("color", "black"))),
                 product(SOCKS, "wool-socks", "Wool Socks", "10.005", null, List.of())));
         mongoTemplate.getCollection("product_variants").insertMany(List.of(
                 variant(TEE_ONE_SIZE, TEE, "TEE-OS", null, null, 5),
-                variant(TEE_RED_S, TEE, "TEE-RED-S", "S", new Document("name", "Red").append("hexCode", "#FF0000"), 2),
+                variant(TEE_RED_S, TEE, "TEE-RED-S", "S", color("red", "Red", "#FF0000"), 2),
                 variant(JACKET_BLACK_L, JACKET, "JKT-BLK-L", "L",
-                        new Document("name", "Black").append("hexCode", "#000000"), 10),
+                        color("black", "Black", "#000000"), 10),
                 variant(SOCKS_PACK, SOCKS, "SOCKS-PACK", "M", null, 20)));
     }
 
     private static Document product(ObjectId id, String slug, String name, String basePrice, String salePrice,
             List<Document> images) {
-        return new Document("_id", id).append("slug", slug).append("name", name).append("description", name)
+        return new Document("_id", id).append("slug", slug).append("name", english(name)).append("description", english(name))
                 .append("categoryId", CATEGORY).append("basePrice", Decimal128.parse(basePrice))
                 .append("salePrice", salePrice == null ? null : Decimal128.parse(salePrice))
                 .append("images", images).append("active", true).append("featured", false)
@@ -156,6 +158,7 @@ class CartAcceptanceApiIntegrationTests {
         CartApiTestResponse cart = cartApi.addItem(cartId, TEE_RED_S, 1);
 
         assertThat(cart.<String>read("$.items[0].size")).isEqualTo("S");
+        assertThat(cart.<String>read("$.items[0].color.code")).isEqualTo("red");
         assertThat(cart.<String>read("$.items[0].color.name")).isEqualTo("Red");
         assertThat(cart.<String>read("$.items[0].color.hexCode")).isEqualTo("#FF0000");
         assertThat(cart.<String>read("$.items[0].image.url")).isEqualTo("/img/tee-red.svg");

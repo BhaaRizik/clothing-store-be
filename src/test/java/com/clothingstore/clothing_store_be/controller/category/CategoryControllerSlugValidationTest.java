@@ -18,10 +18,14 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.time.Instant;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -76,9 +80,9 @@ class CategoryControllerSlugValidationTest {
     @Test
     void slugAtConfiguredMaximumIsLookedUpAndFound() throws Exception {
         String slug = "a".repeat(200);
-        Category category = new Category("c1", slug, "Long", null, null, null, 1, true, Instant.EPOCH, Instant.EPOCH);
+        Category category = new Category("c1", slug, Map.of("en", "Long"), null, null, null, 1, true, Instant.EPOCH, Instant.EPOCH);
         when(categoryRepository.findBySlugAndActiveTrue(slug)).thenReturn(Optional.of(category));
-        when(categoryMapper.toCategoryResponse(category)).thenReturn(new CategoryResponse("c1", slug, "Long", null, null, 1));
+        when(categoryMapper.toCategoryResponse(eq(category), eq(Locale.ENGLISH), any())).thenReturn(new CategoryResponse("c1", slug, "Long", null, null, 1));
 
         mockMvc.perform(get("/api/v1/categories/{slug}", slug))
                 .andExpect(status().isOk())

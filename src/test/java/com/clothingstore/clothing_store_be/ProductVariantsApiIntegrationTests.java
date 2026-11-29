@@ -28,6 +28,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
+import static com.clothingstore.clothing_store_be.LocalizedTestDocuments.color;
+import static com.clothingstore.clothing_store_be.LocalizedTestDocuments.english;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -55,15 +57,15 @@ class ProductVariantsApiIntegrationTests {
         mongoTemplate.getCollection("products").deleteMany(new Document());
         mongoTemplate.getCollection("product_variants").deleteMany(new Document());
         mongoTemplate.getCollection("categories").insertOne(new Document("_id", CATEGORY).append("slug", "basics")
-                .append("name", "Basics").append("displayOrder", 1).append("active", true)
+                .append("name", english("Basics")).append("displayOrder", 1).append("active", true)
                 .append("createdAt", CREATED).append("updatedAt", CREATED));
         mongoTemplate.getCollection("products").insertMany(List.of(
                 product(TEE, "tee"), product(HOODIE, "hoodie"), product(RETIRED_VARIANTS_ONLY, "retired-variants")));
     }
 
     private static Document product(ObjectId id, String slug) {
-        return new Document("_id", id).append("slug", slug).append("name", "Name " + slug)
-                .append("description", "Description " + slug).append("categoryId", CATEGORY)
+        return new Document("_id", id).append("slug", slug).append("name", english("Name " + slug))
+                .append("description", english("Description " + slug)).append("categoryId", CATEGORY)
                 .append("basePrice", Decimal128.parse("20.00")).append("images", List.of())
                 .append("active", true).append("featured", false)
                 .append("createdAt", CREATED).append("updatedAt", CREATED);
@@ -72,7 +74,7 @@ class ProductVariantsApiIntegrationTests {
     private static Document variant(ObjectId id, ObjectId productId, String sku, Object stockQuantity, boolean active,
             int displayOrder) {
         return new Document("_id", id).append("productId", productId).append("sku", sku)
-                .append("size", "M").append("color", new Document("name", "Black").append("hexCode", "#000000"))
+                .append("size", "M").append("color", color("black", "Black", "#000000"))
                 .append("stockQuantity", stockQuantity).append("active", active).append("displayOrder", displayOrder)
                 .append("createdAt", CREATED).append("updatedAt", CREATED);
     }
@@ -230,9 +232,9 @@ class ProductVariantsApiIntegrationTests {
                 new Document(variant(sizeOnly, TEE, "TEE-SO", 1, true, 1)).append("color", null),
                 new Document(variant(colorOnly, TEE, "TEE-CO", 1, true, 2)).append("size", null),
                 new Document(variant(hexless, TEE, "TEE-HX", 0, true, 3))
-                        .append("color", new Document("name", "Floral print").append("hexCode", null)),
+                        .append("color", color("floral-print", "Floral print", null)),
                 new Document(variant(hexKeyMissing, TEE, "TEE-HM", 2, true, 4))
-                        .append("color", new Document("name", "Camo"))));
+                        .append("color", new Document("code", "camo").append("name", english("Camo")))));
 
         HttpResponse<String> response = get("/api/v1/products/tee");
 
@@ -242,11 +244,11 @@ class ProductVariantsApiIntegrationTests {
                 assertThat(variant).containsOnlyKeys("id", "size", "color", "available"));
         assertThat(variants.get(0)).containsEntry("size", "M").containsEntry("color", null);
         assertThat(variants.get(1)).containsEntry("size", null)
-                .containsEntry("color", Map.of("name", "Black", "hexCode", "#000000"));
+                .containsEntry("color", Map.of("code", "black", "name", "Black", "hexCode", "#000000"));
         assertThat(variants.get(2)).containsEntry("available", false);
-        assertThat((Map<String, Object>) variants.get(2).get("color")).containsOnlyKeys("name", "hexCode")
+        assertThat((Map<String, Object>) variants.get(2).get("color")).containsOnlyKeys("code", "name", "hexCode")
                 .containsEntry("name", "Floral print").containsEntry("hexCode", null);
-        assertThat((Map<String, Object>) variants.get(3).get("color")).containsOnlyKeys("name", "hexCode")
+        assertThat((Map<String, Object>) variants.get(3).get("color")).containsOnlyKeys("code", "name", "hexCode")
                 .containsEntry("name", "Camo").containsEntry("hexCode", null);
     }
 

@@ -18,6 +18,7 @@ import java.time.Instant;
 import java.util.Date;
 import java.util.List;
 
+import static com.clothingstore.clothing_store_be.LocalizedTestDocuments.english;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
@@ -61,14 +62,14 @@ class CatalogSlugValidationApiIntegrationTests {
     }
 
     private static Document category(ObjectId id, String slug) {
-        return new Document("_id", id).append("slug", slug).append("name", "Hidden Category " + id.toHexString())
+        return new Document("_id", id).append("slug", slug).append("name", english("Hidden Category " + id.toHexString()))
                 .append("displayOrder", 1).append("active", true)
                 .append("createdAt", CREATED).append("updatedAt", CREATED);
     }
 
     private static Document product(ObjectId id, String slug, ObjectId categoryId, boolean featured) {
-        return new Document("_id", id).append("slug", slug).append("name", "Hidden Product " + id.toHexString())
-                .append("description", "Description").append("categoryId", categoryId)
+        return new Document("_id", id).append("slug", slug).append("name", english("Hidden Product " + id.toHexString()))
+                .append("description", english("Description")).append("categoryId", categoryId)
                 .append("basePrice", Decimal128.parse("10.00")).append("images", List.of())
                 .append("active", true).append("featured", featured)
                 .append("createdAt", CREATED).append("updatedAt", CREATED);

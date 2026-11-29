@@ -1,5 +1,6 @@
 package com.clothingstore.clothing_store_be.controller.product;
 
+import com.clothingstore.clothing_store_be.constants.LocalizationConstants;
 import com.clothingstore.clothing_store_be.constants.ProductSortParameters;
 import com.clothingstore.clothing_store_be.constants.ValidationConstants;
 import com.clothingstore.clothing_store_be.dto.common.PageResponse;
@@ -12,6 +13,7 @@ import com.clothingstore.clothing_store_be.validation.MaxConfiguredPage;
 import com.clothingstore.clothing_store_be.validation.MaxConfiguredPageSize;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -30,6 +32,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Locale;
 
 @Validated
 @RestController
@@ -51,6 +55,9 @@ public class ProductController {
             content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404", description = "CATEGORY_NOT_FOUND: unknown or inactive category slug",
             content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    @Parameter(in = ParameterIn.HEADER, name = HttpHeaders.ACCEPT_LANGUAGE,
+            description = LocalizationConstants.ACCEPT_LANGUAGE_DESCRIPTION,
+            schema = @Schema(type = "string", example = LocalizationConstants.ACCEPT_LANGUAGE_EXAMPLE))
     public PageResponse<ProductCardResponse> listProducts(
             @Parameter(description = "Active category slug: lowercase letters and digits in hyphen-separated words, "
                     + "at most ${app.catalog.slug.max-length} characters")
@@ -66,8 +73,10 @@ public class ProductController {
                             defaultValue = ProductSortParameters.NEWEST))
             @RequestParam(defaultValue = ProductSortParameters.NEWEST)
             @Pattern(regexp = ValidationConstants.PRODUCT_SORT_PATTERN, message = ValidationConstants.PRODUCT_SORT_MESSAGE)
-            String sort) {
-        return productService.listProducts(category, featured, page, size, productSortMapper.toProductSort(sort));
+            String sort,
+            Locale locale) {
+        return productService.listProducts(category, featured, page, size, productSortMapper.toProductSort(sort),
+                locale);
     }
 
     @GetMapping("/{slug}")
@@ -81,10 +90,13 @@ public class ProductController {
             content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404", description = "PRODUCT_NOT_FOUND: unknown or inactive slug",
             content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    @Parameter(in = ParameterIn.HEADER, name = HttpHeaders.ACCEPT_LANGUAGE,
+            description = LocalizationConstants.ACCEPT_LANGUAGE_DESCRIPTION,
+            schema = @Schema(type = "string", example = LocalizationConstants.ACCEPT_LANGUAGE_EXAMPLE))
     public ResponseEntity<ProductDetailsResponse> getProduct(
             @Parameter(description = "Product slug: lowercase letters and digits in hyphen-separated words, "
                     + "at most ${app.catalog.slug.max-length} characters")
-            @PathVariable @CatalogSlug String slug) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(productService.getProduct(slug));
+            @PathVariable @CatalogSlug String slug, Locale locale) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(productService.getProduct(slug, locale));
     }
 }

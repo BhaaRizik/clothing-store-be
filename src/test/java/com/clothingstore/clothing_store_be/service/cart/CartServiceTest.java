@@ -1,6 +1,7 @@
 package com.clothingstore.clothing_store_be.service.cart;
 
 import com.clothingstore.clothing_store_be.config.CartProperties;
+import com.clothingstore.clothing_store_be.config.I18nProperties;
 import com.clothingstore.clothing_store_be.config.StoreProperties;
 import com.clothingstore.clothing_store_be.dto.cart.AddCartItemRequest;
 import com.clothingstore.clothing_store_be.dto.cart.CartItemResponse;
@@ -14,6 +15,7 @@ import com.clothingstore.clothing_store_be.exception.cart.CartNotFoundException;
 import com.clothingstore.clothing_store_be.exception.cart.InsufficientStockException;
 import com.clothingstore.clothing_store_be.exception.cart.VariantUnavailableException;
 import com.clothingstore.clothing_store_be.mapper.cart.CartMapperImpl;
+import com.clothingstore.clothing_store_be.mapper.common.LocalizedTextMapperImpl;
 import com.clothingstore.clothing_store_be.mapper.common.MoneyMapperImpl;
 import com.clothingstore.clothing_store_be.mapper.product.ProductVariantMapperImpl;
 import com.clothingstore.clothing_store_be.model.cart.Cart;
@@ -43,6 +45,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -76,21 +80,25 @@ class CartServiceTest {
 
     @BeforeEach
     void createService() {
-        CartMapperImpl cartMapper = new CartMapperImpl(new MoneyMapperImpl(), new ProductVariantMapperImpl());
+        LocalizedTextMapperImpl localizedTextMapper = new LocalizedTextMapperImpl();
+        CartMapperImpl cartMapper = new CartMapperImpl(new MoneyMapperImpl(), localizedTextMapper,
+                new ProductVariantMapperImpl(localizedTextMapper));
         cartService = new CartService(cartRepository, productRepository, productVariantRepository, cartMapper,
                 new CartProperties(10, Duration.ofDays(30)), new StoreProperties("ILS"),
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                Clock.fixed(NOW, ZoneOffset.UTC),
+                new I18nProperties(List.of(Locale.of("he"), Locale.ENGLISH, Locale.of("ar")), Locale.ENGLISH));
     }
 
     private static Product product(String id, String basePrice, String salePrice, boolean active) {
-        return new Product(id, "slug-" + id, "Name " + id, "Desc", "cat-1", null,
-                List.of(new ProductImage("/img/black.svg", "Black", "Black"), new ProductImage("/img/any.svg", "Any", null)),
+        return new Product(id, "slug-" + id, Map.of("en", "Name " + id), Map.of("en", "Desc"), "cat-1", null,
+                List.of(new ProductImage("/img/black.svg", Map.of("en", "Black"), "black"),
+                        new ProductImage("/img/any.svg", Map.of("en", "Any"), null)),
                 new BigDecimal(basePrice), Optional.ofNullable(salePrice).map(BigDecimal::new).orElse(null),
                 active, false, EARLIER, EARLIER);
     }
 
     private static ProductVariant variant(String id, String productId, Integer stock, Boolean active) {
-        return new ProductVariant(id, productId, "SKU-" + id, "M", new ProductColor("Black", "#000000"), stock, active, 1,
+        return new ProductVariant(id, productId, "SKU-" + id, "M", new ProductColor("black", Map.of("en", "Black"), "#000000"), stock, active, 1,
                 EARLIER, EARLIER);
     }
 
@@ -130,7 +138,7 @@ class CartServiceTest {
     void createCartSavesEmptyCartWithRandomUuidAndTimestamps() {
         saveReturnsArgument();
 
-        CartResponse response = cartService.createCart();
+        CartResponse response = cartService.createCart(Locale.ENGLISH);
 
         Cart saved = savedCart();
         assertThat(UUID.fromString(saved.id()).toString()).isEqualTo(saved.id());
@@ -146,26 +154,26 @@ class CartServiceTest {
     void createCartGeneratesDifferentIds() {
         saveReturnsArgument();
 
-        assertThat(cartService.createCart().id()).isNotEqualTo(cartService.createCart().id());
+        assertThat(cartService.createCart(Locale.ENGLISH).id()).isNotEqualTo(cartService.createCart(Locale.ENGLISH).id());
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"not-a-uuid", "", "3F2B8C1E-9A4D-4E7B-8C2A-1D5E6F7A8B9C", "1-1-1-1-1", "{\"$ne\":null}"})
     void malformedCartIdIsNotFoundWithoutQuerying(String cartId) {
-        assertThatThrownBy(() -> cartService.getCart(cartId)).isInstanceOf(CartNotFoundException.class);
+        assertThatThrownBy(() -> cartService.getCart(cartId, Locale.ENGLISH)).isInstanceOf(CartNotFoundException.class);
         verifyNoInteractions(cartRepository);
     }
 
     @Test
     void nullCartIdIsNotFound() {
-        assertThatThrownBy(() -> cartService.getCart(null)).isInstanceOf(CartNotFoundException.class);
+        assertThatThrownBy(() -> cartService.getCart(null, Locale.ENGLISH)).isInstanceOf(CartNotFoundException.class);
     }
 
     @Test
     void unknownCartIdIsNotFound() {
         when(cartRepository.findById(CART_ID)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> cartService.getCart(CART_ID)).isInstanceOf(CartNotFoundException.class);
+        assertThatThrownBy(() -> cartService.getCart(CART_ID, Locale.ENGLISH)).isInstanceOf(CartNotFoundException.class);
     }
 
     @Test
@@ -177,7 +185,7 @@ class CartServiceTest {
         givenCatalog(List.of(product), List.of(variant));
         saveReturnsArgument();
 
-        CartResponse response = cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 2));
+        CartResponse response = cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 2), Locale.ENGLISH);
 
         Cart saved = savedCart();
         assertThat(saved.items()).containsExactly(new CartItem(PRODUCT_ID, VARIANT_ID, 2, new BigDecimal("80.00"), NOW));
@@ -203,7 +211,7 @@ class CartServiceTest {
         givenCatalog(List.of(product), List.of(variant));
         saveReturnsArgument();
 
-        CartResponse response = cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 4));
+        CartResponse response = cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 4), Locale.ENGLISH);
 
         assertThat(savedCart().items())
                 .containsExactly(new CartItem(PRODUCT_ID, VARIANT_ID, 7, new BigDecimal("50.00"), EARLIER));
@@ -221,7 +229,7 @@ class CartServiceTest {
         givenCatalog(List.of(product), List.of(variant));
         saveReturnsArgument();
 
-        assertThat(cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 4)).itemCount()).isEqualTo(10);
+        assertThat(cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 4), Locale.ENGLISH).itemCount()).isEqualTo(10);
     }
 
     @Test
@@ -231,7 +239,7 @@ class CartServiceTest {
         givenCart(cart(item(PRODUCT_ID, VARIANT_ID, 7, "50.00", EARLIER)));
         givenVariantAndProduct(variant, product);
 
-        assertThatThrownBy(() -> cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 4)))
+        assertThatThrownBy(() -> cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 4), Locale.ENGLISH))
                 .isInstanceOfSatisfying(CartItemLimitExceededException.class, exception ->
                         assertThat(exception.getProblemProperties()).containsEntry("maxItemQuantity", 10));
         verify(cartRepository, never()).save(any());
@@ -244,7 +252,7 @@ class CartServiceTest {
         givenCart(cart(item(PRODUCT_ID, VARIANT_ID, 8, "50.00", EARLIER)));
         givenVariantAndProduct(variant, product);
 
-        assertThatThrownBy(() -> cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 3)))
+        assertThatThrownBy(() -> cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 3), Locale.ENGLISH))
                 .isInstanceOf(CartItemLimitExceededException.class);
     }
 
@@ -255,7 +263,7 @@ class CartServiceTest {
         givenCart(cart(item(PRODUCT_ID, VARIANT_ID, 2, "50.00", EARLIER)));
         givenVariantAndProduct(variant, product);
 
-        assertThatThrownBy(() -> cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 2)))
+        assertThatThrownBy(() -> cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 2), Locale.ENGLISH))
                 .isInstanceOf(InsufficientStockException.class)
                 .hasMessage("Not enough stock is available for the requested quantity.")
                 .hasMessageNotContaining("3");
@@ -271,7 +279,7 @@ class CartServiceTest {
         givenCatalog(List.of(product), List.of(variant));
         saveReturnsArgument();
 
-        assertThat(cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 3)).itemCount()).isEqualTo(3);
+        assertThat(cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 3), Locale.ENGLISH).itemCount()).isEqualTo(3);
     }
 
     @ParameterizedTest
@@ -280,7 +288,7 @@ class CartServiceTest {
         givenCart(cart());
         when(productVariantRepository.findById(VARIANT_ID)).thenReturn(Optional.of(variant(VARIANT_ID, PRODUCT_ID, stock, active)));
 
-        assertThatThrownBy(() -> cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 1)))
+        assertThatThrownBy(() -> cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 1), Locale.ENGLISH))
                 .isInstanceOf(VariantUnavailableException.class);
         verify(cartRepository, never()).save(any());
     }
@@ -290,7 +298,7 @@ class CartServiceTest {
         givenCart(cart());
         when(productVariantRepository.findById(VARIANT_ID)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 1)))
+        assertThatThrownBy(() -> cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 1), Locale.ENGLISH))
                 .isInstanceOf(VariantUnavailableException.class);
     }
 
@@ -299,7 +307,7 @@ class CartServiceTest {
     void addOfMalformedVariantIdIsUnavailableWithoutQuerying(String variantId) {
         givenCart(cart());
 
-        assertThatThrownBy(() -> cartService.addCartItem(CART_ID, new AddCartItemRequest(variantId, 1)))
+        assertThatThrownBy(() -> cartService.addCartItem(CART_ID, new AddCartItemRequest(variantId, 1), Locale.ENGLISH))
                 .isInstanceOf(VariantUnavailableException.class);
         verifyNoInteractions(productVariantRepository);
     }
@@ -309,7 +317,7 @@ class CartServiceTest {
         givenCart(cart());
         givenVariantAndProduct(variant(VARIANT_ID, PRODUCT_ID, 5, true), product(PRODUCT_ID, "10.00", null, false));
 
-        assertThatThrownBy(() -> cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 1)))
+        assertThatThrownBy(() -> cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 1), Locale.ENGLISH))
                 .isInstanceOf(VariantUnavailableException.class);
     }
 
@@ -319,7 +327,7 @@ class CartServiceTest {
         when(productVariantRepository.findById(VARIANT_ID)).thenReturn(Optional.of(variant(VARIANT_ID, PRODUCT_ID, 5, true)));
         when(productRepository.findById(PRODUCT_ID)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 1)))
+        assertThatThrownBy(() -> cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 1), Locale.ENGLISH))
                 .isInstanceOf(VariantUnavailableException.class);
     }
 
@@ -327,7 +335,7 @@ class CartServiceTest {
     void addToUnknownCartIsNotFound() {
         when(cartRepository.findById(CART_ID)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 1)))
+        assertThatThrownBy(() -> cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 1), Locale.ENGLISH))
                 .isInstanceOf(CartNotFoundException.class);
         verifyNoInteractions(productVariantRepository);
     }
@@ -340,7 +348,7 @@ class CartServiceTest {
         givenVariantAndProduct(variant, product);
         when(cartRepository.save(any(Cart.class))).thenThrow(new OptimisticLockingFailureException("version mismatch"));
 
-        assertThatThrownBy(() -> cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 1)))
+        assertThatThrownBy(() -> cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 1), Locale.ENGLISH))
                 .isInstanceOf(CartConflictException.class)
                 .hasCauseInstanceOf(OptimisticLockingFailureException.class);
     }
@@ -354,7 +362,7 @@ class CartServiceTest {
         givenCatalog(List.of(product), List.of(variant));
         saveReturnsArgument();
 
-        CartResponse response = cartService.updateCartItemQuantity(CART_ID, VARIANT_ID, new UpdateCartItemRequest(4));
+        CartResponse response = cartService.updateCartItemQuantity(CART_ID, VARIANT_ID, new UpdateCartItemRequest(4), Locale.ENGLISH);
 
         Cart saved = savedCart();
         assertThat(saved.items()).containsExactly(new CartItem(PRODUCT_ID, VARIANT_ID, 4, new BigDecimal("60.00"), EARLIER));
@@ -371,7 +379,7 @@ class CartServiceTest {
         givenCatalog(List.of(product), List.of(variant));
         saveReturnsArgument();
 
-        CartResponse response = cartService.updateCartItemQuantity(CART_ID, VARIANT_ID, new UpdateCartItemRequest(2));
+        CartResponse response = cartService.updateCartItemQuantity(CART_ID, VARIANT_ID, new UpdateCartItemRequest(2), Locale.ENGLISH);
 
         assertThat(response.items().getFirst().status()).isEqualTo(CartItemStatus.AVAILABLE);
     }
@@ -381,7 +389,7 @@ class CartServiceTest {
         givenCart(cart(item(PRODUCT_ID, VARIANT_ID, 1, "60.00", EARLIER)));
         givenVariantAndProduct(variant(VARIANT_ID, PRODUCT_ID, 2, true), product(PRODUCT_ID, "60.00", null, true));
 
-        assertThatThrownBy(() -> cartService.updateCartItemQuantity(CART_ID, VARIANT_ID, new UpdateCartItemRequest(3)))
+        assertThatThrownBy(() -> cartService.updateCartItemQuantity(CART_ID, VARIANT_ID, new UpdateCartItemRequest(3), Locale.ENGLISH))
                 .isInstanceOf(InsufficientStockException.class);
         verify(cartRepository, never()).save(any());
     }
@@ -391,7 +399,7 @@ class CartServiceTest {
         givenCart(cart(item(PRODUCT_ID, VARIANT_ID, 1, "60.00", EARLIER)));
         when(productVariantRepository.findById(VARIANT_ID)).thenReturn(Optional.of(variant(VARIANT_ID, PRODUCT_ID, 5, false)));
 
-        assertThatThrownBy(() -> cartService.updateCartItemQuantity(CART_ID, VARIANT_ID, new UpdateCartItemRequest(1)))
+        assertThatThrownBy(() -> cartService.updateCartItemQuantity(CART_ID, VARIANT_ID, new UpdateCartItemRequest(1), Locale.ENGLISH))
                 .isInstanceOf(VariantUnavailableException.class);
     }
 
@@ -400,7 +408,7 @@ class CartServiceTest {
     void patchOfVariantNotInCartIsItemNotFound(String variantId) {
         givenCart(cart(item(PRODUCT_ID, VARIANT_ID, 1, "60.00", EARLIER)));
 
-        assertThatThrownBy(() -> cartService.updateCartItemQuantity(CART_ID, variantId, new UpdateCartItemRequest(1)))
+        assertThatThrownBy(() -> cartService.updateCartItemQuantity(CART_ID, variantId, new UpdateCartItemRequest(1), Locale.ENGLISH))
                 .isInstanceOf(CartItemNotFoundException.class);
         verifyNoInteractions(productVariantRepository);
     }
@@ -414,7 +422,7 @@ class CartServiceTest {
         givenCatalog(List.of(product), List.of(remaining));
         saveReturnsArgument();
 
-        CartResponse response = cartService.removeCartItem(CART_ID, VARIANT_ID);
+        CartResponse response = cartService.removeCartItem(CART_ID, VARIANT_ID, Locale.ENGLISH);
 
         Cart saved = savedCart();
         assertThat(saved.items()).extracting(CartItem::variantId).containsExactly(OTHER_VARIANT_ID);
@@ -431,7 +439,7 @@ class CartServiceTest {
         givenCatalog(List.of(product), List.of(variant));
         saveReturnsArgument();
 
-        cartService.updateCartItemQuantity(CART_ID, VARIANT_ID.toUpperCase(), new UpdateCartItemRequest(3));
+        cartService.updateCartItemQuantity(CART_ID, VARIANT_ID.toUpperCase(), new UpdateCartItemRequest(3), Locale.ENGLISH);
 
         assertThat(savedCart().items()).containsExactly(new CartItem(PRODUCT_ID, VARIANT_ID, 3, new BigDecimal("60.00"), EARLIER));
     }
@@ -445,7 +453,7 @@ class CartServiceTest {
         givenCatalog(List.of(product), List.of(remaining));
         saveReturnsArgument();
 
-        cartService.removeCartItem(CART_ID, VARIANT_ID.toUpperCase());
+        cartService.removeCartItem(CART_ID, VARIANT_ID.toUpperCase(), Locale.ENGLISH);
 
         assertThat(savedCart().items()).extracting(CartItem::variantId).containsExactly(OTHER_VARIANT_ID);
     }
@@ -455,7 +463,7 @@ class CartServiceTest {
         givenCart(cart(item(PRODUCT_ID, VARIANT_ID, 1, "10.00", EARLIER)));
         saveReturnsArgument();
 
-        CartResponse response = cartService.removeCartItem(CART_ID, VARIANT_ID);
+        CartResponse response = cartService.removeCartItem(CART_ID, VARIANT_ID, Locale.ENGLISH);
 
         assertThat(response.items()).isEmpty();
         assertThat(response.subtotal()).isEqualTo(new Money("0.00", "ILS"));
@@ -466,7 +474,7 @@ class CartServiceTest {
     void deleteOfVariantNotInCartIsItemNotFound(String variantId) {
         givenCart(cart(item(PRODUCT_ID, VARIANT_ID, 1, "10.00", EARLIER)));
 
-        assertThatThrownBy(() -> cartService.removeCartItem(CART_ID, variantId))
+        assertThatThrownBy(() -> cartService.removeCartItem(CART_ID, variantId, Locale.ENGLISH))
                 .isInstanceOf(CartItemNotFoundException.class);
         verify(cartRepository, never()).save(any());
     }
@@ -477,9 +485,9 @@ class CartServiceTest {
     void malformedPathVariantIdIsItemNotFoundWithoutWritingForPatchAndDelete(String variantId) {
         givenCart(cart(item(PRODUCT_ID, VARIANT_ID, 1, "10.00", EARLIER)));
 
-        assertThatThrownBy(() -> cartService.updateCartItemQuantity(CART_ID, variantId, new UpdateCartItemRequest(1)))
+        assertThatThrownBy(() -> cartService.updateCartItemQuantity(CART_ID, variantId, new UpdateCartItemRequest(1), Locale.ENGLISH))
                 .isInstanceOf(CartItemNotFoundException.class);
-        assertThatThrownBy(() -> cartService.removeCartItem(CART_ID, variantId))
+        assertThatThrownBy(() -> cartService.removeCartItem(CART_ID, variantId, Locale.ENGLISH))
                 .isInstanceOf(CartItemNotFoundException.class);
         verify(cartRepository, never()).save(any());
         verifyNoInteractions(productRepository, productVariantRepository);
@@ -489,7 +497,7 @@ class CartServiceTest {
     void nullPathVariantIdIsItemNotFoundWithoutWriting() {
         givenCart(cart(item(PRODUCT_ID, VARIANT_ID, 1, "10.00", EARLIER)));
 
-        assertThatThrownBy(() -> cartService.removeCartItem(CART_ID, null)).isInstanceOf(CartItemNotFoundException.class);
+        assertThatThrownBy(() -> cartService.removeCartItem(CART_ID, null, Locale.ENGLISH)).isInstanceOf(CartItemNotFoundException.class);
         verify(cartRepository, never()).save(any());
     }
 
@@ -498,7 +506,7 @@ class CartServiceTest {
         givenCart(cart(item(PRODUCT_ID, VARIANT_ID, 1, "10.00", EARLIER)));
         when(cartRepository.save(any(Cart.class))).thenThrow(new OptimisticLockingFailureException("version mismatch"));
 
-        assertThatThrownBy(() -> cartService.removeCartItem(CART_ID, VARIANT_ID)).isInstanceOf(CartConflictException.class);
+        assertThatThrownBy(() -> cartService.removeCartItem(CART_ID, VARIANT_ID, Locale.ENGLISH)).isInstanceOf(CartConflictException.class);
     }
 
     @Test
@@ -522,7 +530,7 @@ class CartServiceTest {
                 variant(outOfStockVariantId, PRODUCT_ID, 0, true),
                 variant(inactiveProductVariantId, OTHER_PRODUCT_ID, 5, true)));
 
-        CartResponse response = cartService.getCart(CART_ID);
+        CartResponse response = cartService.getCart(CART_ID, Locale.ENGLISH);
 
         assertThat(response.items()).extracting(CartItemResponse::status).containsExactly(
                 CartItemStatus.AVAILABLE, CartItemStatus.INSUFFICIENT_STOCK, CartItemStatus.UNAVAILABLE,
@@ -553,7 +561,7 @@ class CartServiceTest {
         givenCatalog(List.of(product), List.of(variant(VARIANT_ID, PRODUCT_ID, 5, true),
                 variant(OTHER_VARIANT_ID, PRODUCT_ID, 5, true)));
 
-        cartService.getCart(CART_ID);
+        cartService.getCart(CART_ID, Locale.ENGLISH);
 
         verify(productRepository).findAllById(List.of(PRODUCT_ID));
         verify(productVariantRepository).findAllById(List.of(VARIANT_ID, OTHER_VARIANT_ID));
@@ -569,7 +577,7 @@ class CartServiceTest {
         givenCatalog(List.of(product), List.of(variant(VARIANT_ID, PRODUCT_ID, 5, true),
                 variant(OTHER_VARIANT_ID, PRODUCT_ID, 5, true)));
 
-        assertThat(cartService.getCart(CART_ID).items()).extracting(CartItemResponse::variantId)
+        assertThat(cartService.getCart(CART_ID, Locale.ENGLISH).items()).extracting(CartItemResponse::variantId)
                 .containsExactly(OTHER_VARIANT_ID, VARIANT_ID);
     }
 
@@ -587,7 +595,7 @@ class CartServiceTest {
         givenCart(cart(item(PRODUCT_ID, VARIANT_ID, 1, snapshot, EARLIER)));
         givenCatalog(List.of(product), List.of(variant(VARIANT_ID, PRODUCT_ID, 5, true)));
 
-        assertThat(cartService.getCart(CART_ID).items().getFirst().priceChanged()).isEqualTo(expectedPriceChanged);
+        assertThat(cartService.getCart(CART_ID, Locale.ENGLISH).items().getFirst().priceChanged()).isEqualTo(expectedPriceChanged);
     }
 
     @Test
@@ -596,7 +604,7 @@ class CartServiceTest {
         givenCart(cart(item(PRODUCT_ID, VARIANT_ID, 3, "10.01", EARLIER)));
         givenCatalog(List.of(product), List.of(variant(VARIANT_ID, PRODUCT_ID, 5, true)));
 
-        CartResponse response = cartService.getCart(CART_ID);
+        CartResponse response = cartService.getCart(CART_ID, Locale.ENGLISH);
 
         assertThat(response.items().getFirst().unitPrice()).isEqualTo(new Money("10.01", "ILS"));
         assertThat(response.items().getFirst().lineTotal()).isEqualTo(new Money("30.03", "ILS"));
@@ -609,14 +617,14 @@ class CartServiceTest {
         givenCart(cart(item(PRODUCT_ID, VARIANT_ID, 1, "10.00", EARLIER)));
         givenCatalog(List.of(product), List.of(variant(VARIANT_ID, PRODUCT_ID, 5, true)));
 
-        assertThat(cartService.getCart(CART_ID).items().getFirst().originalPrice()).isNull();
+        assertThat(cartService.getCart(CART_ID, Locale.ENGLISH).items().getFirst().originalPrice()).isNull();
     }
 
     @Test
     void cartWithNullItemsIsTreatedAsEmpty() {
         givenCart(new Cart(CART_ID, null, EARLIER, EARLIER, 0L));
 
-        CartResponse response = cartService.getCart(CART_ID);
+        CartResponse response = cartService.getCart(CART_ID, Locale.ENGLISH);
 
         assertThat(response.items()).isEmpty();
         assertThat(response.itemCount()).isZero();

@@ -24,6 +24,8 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
+import static com.clothingstore.clothing_store_be.LocalizedTestDocuments.color;
+import static com.clothingstore.clothing_store_be.LocalizedTestDocuments.english;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
@@ -50,27 +52,28 @@ class ProductImageColorApiIntegrationTests {
         mongoTemplate.getCollection("products").deleteMany(new Document());
         mongoTemplate.getCollection("product_variants").deleteMany(new Document());
         mongoTemplate.getCollection("categories").insertOne(new Document("_id", CATEGORY).append("slug", "tops")
-                .append("name", "Tops").append("displayOrder", 1).append("active", true)
+                .append("name", english("Tops")).append("displayOrder", 1).append("active", true)
                 .append("createdAt", CREATED).append("updatedAt", CREATED));
     }
 
     private void insertShirt(List<Document> images, List<String> variantColors) {
         mongoTemplate.getCollection("products").insertOne(new Document("_id", SHIRT).append("slug", "shirt")
-                .append("name", "Shirt").append("description", "A shirt").append("categoryId", CATEGORY)
+                .append("name", english("Shirt")).append("description", english("A shirt")).append("categoryId", CATEGORY)
                 .append("basePrice", Decimal128.parse("30.00")).append("images", images)
                 .append("active", true).append("featured", true)
                 .append("createdAt", CREATED).append("updatedAt", CREATED));
         for (int index = 0; index < variantColors.size(); index++) {
             mongoTemplate.getCollection("product_variants").insertOne(new Document("_id", new ObjectId())
                     .append("productId", SHIRT).append("sku", "SHIRT-" + index).append("size", "M")
-                    .append("color", new Document("name", variantColors.get(index)).append("hexCode", "#000000"))
+                    .append("color", color(variantColors.get(index).toLowerCase().replace(' ', '-'),
+                            variantColors.get(index), "#000000"))
                     .append("stockQuantity", 3).append("active", true).append("displayOrder", index)
                     .append("createdAt", CREATED).append("updatedAt", CREATED));
         }
     }
 
     private static Document image(String url, String alt) {
-        return new Document("url", url).append("alt", alt);
+        return new Document("url", url).append("alt", english(alt));
     }
 
     private HttpResponse<String> get(String path) {
@@ -93,8 +96,8 @@ class ProductImageColorApiIntegrationTests {
     @Test
     void imagesTaggedOnlyWithColorsTheProductDoesNotOfferAreReturnedUnfilteredInStoredOrder() {
         insertShirt(List.of(
-                image("/img/red.svg", "Red shirt").append("color", "Red"),
-                image("/img/green.svg", "Green shirt").append("color", "Green")),
+                image("/img/red.svg", "Red shirt").append("color", "red"),
+                image("/img/green.svg", "Green shirt").append("color", "green")),
                 List.of("Navy", "White"));
 
         HttpResponse<String> response = get("/api/v1/products/shirt");
@@ -103,7 +106,7 @@ class ProductImageColorApiIntegrationTests {
         assertThat(ProductImageColorApiIntegrationTests.<List<String>>read(response, "$.images[*].url"))
                 .containsExactly("/img/red.svg", "/img/green.svg");
         assertThat(ProductImageColorApiIntegrationTests.<List<String>>read(response, "$.images[*].color"))
-                .containsExactly("Red", "Green");
+                .containsExactly("red", "green");
         assertThat(ProductImageColorApiIntegrationTests.<List<String>>read(response, "$.variants[*].color.name"))
                 .containsExactly("Navy", "White");
     }
@@ -111,9 +114,9 @@ class ProductImageColorApiIntegrationTests {
     @Test
     void mixedTaggedAndUntaggedImagesKeepStoredOrderSoTheFirstImageStaysTheDefault() {
         insertShirt(List.of(
-                image("/img/white-front.svg", "White shirt, front").append("color", "White"),
+                image("/img/white-front.svg", "White shirt, front").append("color", "white"),
                 image("/img/detail.svg", "Fabric detail"),
-                image("/img/navy-front.svg", "Navy shirt, front").append("color", "Navy"),
+                image("/img/navy-front.svg", "Navy shirt, front").append("color", "navy"),
                 image("/img/label.svg", "Care label").append("color", null)),
                 List.of("White", "Navy"));
 
@@ -122,9 +125,9 @@ class ProductImageColorApiIntegrationTests {
         assertThat(ProductImageColorApiIntegrationTests.<List<Map<String, Object>>>read(response, "$.images"))
                 .extracting(image -> image.get("url"), image -> image.get("color"))
                 .containsExactly(
-                        tuple("/img/white-front.svg", "White"),
+                        tuple("/img/white-front.svg", "white"),
                         tuple("/img/detail.svg", null),
-                        tuple("/img/navy-front.svg", "Navy"),
+                        tuple("/img/navy-front.svg", "navy"),
                         tuple("/img/label.svg", null));
         assertThat(ProductImageColorApiIntegrationTests.<List<Map<String, Object>>>read(response, "$.images"))
                 .allSatisfy(image -> assertThat(image).containsOnlyKeys("url", "alt", "color"));
@@ -145,7 +148,7 @@ class ProductImageColorApiIntegrationTests {
 
     @Test
     void everyCardEndpointVariantExposesPrimaryImageWithoutColorEvenWhenTheFirstImageIsTagged() {
-        insertShirt(List.of(image("/img/white-front.svg", "White shirt, front").append("color", "White")),
+        insertShirt(List.of(image("/img/white-front.svg", "White shirt, front").append("color", "white")),
                 List.of("White"));
 
         for (String path : List.of("/api/v1/products", "/api/v1/products?category=tops",

@@ -1,6 +1,8 @@
 package com.clothingstore.clothing_store_be.service.promotion;
 
+import com.clothingstore.clothing_store_be.config.I18nProperties;
 import com.clothingstore.clothing_store_be.dto.promotion.PromotionResponse;
+import com.clothingstore.clothing_store_be.mapper.common.LocalizedTextMapperImpl;
 import com.clothingstore.clothing_store_be.mapper.promotion.PromotionMapperImpl;
 import com.clothingstore.clothing_store_be.model.promotion.Promotion;
 import com.clothingstore.clothing_store_be.repository.promotion.PromotionRepository;
@@ -14,6 +16,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
@@ -31,13 +35,13 @@ class PromotionServiceTest {
 
     @BeforeEach
     void createService() {
-        promotionService = new PromotionService(promotionRepository, new PromotionMapperImpl(),
-                Clock.fixed(FIXED_NOW, ZoneOffset.UTC));
+        promotionService = new PromotionService(promotionRepository, new PromotionMapperImpl(new LocalizedTextMapperImpl()),
+                Clock.fixed(FIXED_NOW, ZoneOffset.UTC), new I18nProperties(List.of(Locale.of("he"), Locale.ENGLISH, Locale.of("ar")), Locale.ENGLISH));
     }
 
     private static Promotion promotion(String id, String title, String ctaUrl) {
-        return new Promotion(id, title, null, "/images/promotions/" + id + ".svg", title, "Shop", ctaUrl, 1, true,
-                null, null, Instant.EPOCH, Instant.EPOCH);
+        return new Promotion(id, Map.of("en", title), null, "/images/promotions/" + id + ".svg", Map.of("en", title),
+                Map.of("en", "Shop"), ctaUrl, 1, true, null, null, Instant.EPOCH, Instant.EPOCH);
     }
 
     @Test
@@ -46,7 +50,7 @@ class PromotionServiceTest {
                 promotion("p1", "New season", "/categories/women"),
                 promotion("p2", "Accessories edit", "https://evil.example")));
 
-        List<PromotionResponse> result = promotionService.listActivePromotions();
+        List<PromotionResponse> result = promotionService.listActivePromotions(Locale.ENGLISH);
 
         assertThat(result).extracting(PromotionResponse::id).containsExactly("p1", "p2");
         assertThat(result.getFirst().ctaUrl()).isEqualTo("/categories/women");
@@ -59,6 +63,6 @@ class PromotionServiceTest {
     void returnsEmptyListWhenNoPromotionsAreActive() {
         when(promotionRepository.findActivePromotionsAt(FIXED_NOW)).thenReturn(List.of());
 
-        assertThat(promotionService.listActivePromotions()).isEmpty();
+        assertThat(promotionService.listActivePromotions(Locale.ENGLISH)).isEmpty();
     }
 }

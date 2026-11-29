@@ -9,6 +9,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
+import org.springframework.web.servlet.DispatcherServlet;
+import org.springframework.web.servlet.LocaleResolver;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import tools.jackson.databind.cfg.CoercionAction;
@@ -19,10 +21,16 @@ import tools.jackson.databind.type.LogicalType;
 @RequiredArgsConstructor
 @Import(ProblemDetailFactory.class)
 @EnableConfigurationProperties({CorsProperties.class, CatalogPaginationProperties.class, CatalogSlugProperties.class,
-        CartProperties.class, ErrorProperties.class})
+        CartProperties.class, ErrorProperties.class, I18nProperties.class})
 public class WebConfig implements WebMvcConfigurer {
 
     private final CorsProperties corsProperties;
+    private final I18nProperties i18nProperties;
+
+    @Bean(DispatcherServlet.LOCALE_RESOLVER_BEAN_NAME)
+    LocaleResolver localeResolver() {
+        return new AcceptLanguageLocaleResolver(i18nProperties);
+    }
 
     @Bean
     JsonMapperBuilderCustomizer strictIntegerInputCustomizer() {
@@ -36,7 +44,8 @@ public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addCorsMappings(CorsRegistry registry) {
         String[] allowedOrigins = corsProperties.allowedOrigins().toArray(String[]::new);
-        String[] allowedHeaders = {HttpHeaders.CONTENT_TYPE, HttpHeaders.ACCEPT, CartConstants.CART_ID_HEADER};
+        String[] allowedHeaders = {HttpHeaders.CONTENT_TYPE, HttpHeaders.ACCEPT, HttpHeaders.ACCEPT_LANGUAGE,
+                CartConstants.CART_ID_HEADER};
         registry.addMapping(CartConstants.CART_CORS_PATH_PATTERN)
                 .allowedOrigins(allowedOrigins)
                 .allowedMethods("GET", "HEAD", "POST", "PATCH", "DELETE", "OPTIONS")

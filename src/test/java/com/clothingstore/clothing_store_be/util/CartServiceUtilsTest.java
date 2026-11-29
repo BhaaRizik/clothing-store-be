@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNoException;
@@ -135,7 +136,7 @@ class CartServiceUtilsTest {
     }
 
     private static Product product(BigDecimal basePrice, BigDecimal salePrice, boolean active) {
-        return new Product(PRODUCT_ID, "shirt", "Shirt", null, null, null, List.of(), basePrice, salePrice,
+        return new Product(PRODUCT_ID, "shirt", Map.of("en", "Shirt"), null, null, null, List.of(), basePrice, salePrice,
                 active, false, NOW, NOW);
     }
 

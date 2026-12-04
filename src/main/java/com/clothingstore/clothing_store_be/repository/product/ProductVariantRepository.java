@@ -4,8 +4,11 @@ import com.clothingstore.clothing_store_be.model.product.ProductVariant;
 import org.springframework.data.mongodb.repository.MongoRepository;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface ProductVariantRepository extends MongoRepository<ProductVariant, String> {
 
     List<ProductVariant> findByProductIdAndActiveTrueOrderByDisplayOrderAscIdAsc(String productId);
+
+    Optional<ProductVariant> findByIdAndActiveTrueAndStockQuantityGreaterThan(String id, int stockQuantity);
 }

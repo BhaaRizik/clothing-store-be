@@ -147,12 +147,31 @@ class CatalogSlugValidationApiIntegrationTests {
     }
 
     @ParameterizedTest(name = "encoded={0}")
-    @ValueSource(strings = {"m%C3%A9n", "%EF%BD%8Den", "%D9%A3", "men%E2%80%8B", "men%09", "men%0A", "men%0D%0A",
-            "%20men", "men%2Eshirt", "men%2Bshirt", "men%25", "%C4%B1", "a%CC%81"})
+    @ValueSource(strings = {"m%C3%A9n", "%EF%BD%8Den", "%D9%A3", "men%E2%80%8B", "men%09",
+            "%20men", "men%2Bshirt", "%C4%B1", "a%CC%81"})
     void percentEncodedNonKebabCaseSlugReturns400OnSlugOrCategoryField(String encodedSlug) {
         assertSlugValidationError(get("/api/v1/categories/" + encodedSlug), "slug");
         assertSlugValidationError(get("/api/v1/products/" + encodedSlug), "slug");
         assertSlugValidationError(get("/api/v1/products?category=" + encodedSlug), "category");
+    }
+
+    @ParameterizedTest(name = "encoded={0}")
+    @ValueSource(strings = {"men%0A", "men%0D%0A", "men%2Eshirt", "men%25"})
+    void firewallRejectedEncodingsInSlugPathReturn400ProblemAndStayFieldErrorsInTheCategoryFilter(String encodedSlug) {
+        assertFirewallRejection(get("/api/v1/categories/" + encodedSlug));
+        assertFirewallRejection(get("/api/v1/products/" + encodedSlug));
+        assertSlugValidationError(get("/api/v1/products?category=" + encodedSlug), "category");
+    }
+
+    private static void assertFirewallRejection(CartApiTestResponse response) {
+        assertThat(response.status()).as(response.body()).isEqualTo(400);
+        assertThat(response.header("Content-Type")).startsWith("application/problem+json");
+        assertThat(response.<String>read("$.code")).isEqualTo("VALIDATION_ERROR");
+        assertThat(response.<String>read("$.title")).isEqualTo("Validation failed");
+        assertThat(response.<String>read("$.detail")).isEqualTo("One or more request parameters are invalid.");
+        assertThat(response.<List<Object>>read("$.errors")).isEmpty();
+        assertThat(response.body()).doesNotContain("Exception").doesNotContain("java.").doesNotContain("Hidden")
+                .doesNotContain("<html");
     }
 
     @ParameterizedTest(name = "encoded={0}")

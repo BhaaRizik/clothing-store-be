@@ -35,4 +35,14 @@ public final class ValidationConstants {
     public static final String MISSING_ERROR_PROBLEM_MESSAGE_FORMAT =
             "error code %s must have a problem definition with a non-blank title and detail";
     public static final String ERROR_PROBLEMS_PROPERTY = "problems";
+    public static final int MAX_EMAIL_LENGTH = 254;
+    public static final int MAX_PASSWORD_LENGTH = 128;
+    public static final String EMAIL_REQUIRED_MESSAGE = "must not be blank";
+    public static final String EMAIL_FORMAT_MESSAGE = "must be a well-formed email address";
+    public static final String EMAIL_LENGTH_MESSAGE = "must be at most 254 characters";
+    public static final String PASSWORD_REQUIRED_MESSAGE = "must not be blank";
+    public static final String PASSWORD_LENGTH_MESSAGE = "must be at most 128 characters";
+    public static final long MIN_SECURITY_DURATION_SECONDS = 1;
+    public static final long MIN_CLOCK_SKEW_SECONDS = 0;
+    public static final String JWT_SECRET_LENGTH_MESSAGE = "must be at least 32 characters long";
 }

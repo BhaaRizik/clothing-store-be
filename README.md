@@ -9,7 +9,7 @@ The backend has no `.env` files and no default profile. You choose the profile w
 | File | Purpose |
 |---|---|
 | `src/main/resources/application.yaml` | Every property key. Environment-specific keys are bound to environment-variable placeholders with no defaults, for example `spring.mongodb.uri: ${MONGODB_URI}`. Fixed tunables such as the pagination limits also live here. |
-| `src/main/resources/application-local.yaml` | Only the variable values for local development (`MONGODB_URI`, `FRONTEND_ORIGINS`, `STORE_CURRENCY`). |
+| `src/main/resources/application-local.yaml` | Only the variable values for local development (`MONGODB_URI`, `FRONTEND_ORIGINS`, `JWT_SECRET`). |
 | `src/main/resources/application-prod.yaml` | Only the variable values for production. Secrets are deliberately empty (`''`); the deployment environment supplies them. |
 | `src/test/resources/application-test.yaml` | Variable values for the test suite, activated with `@ActiveProfiles("test")`. Testcontainers (`@ServiceConnection`) overrides the Mongo connection. |
 
@@ -46,11 +46,18 @@ There is no `spring.profiles.active` in any YAML file. If you start the app with
 | `I18N_SUPPORTED_LANGUAGES` | `app.i18n.supported-languages` | `he,en,ar` (default in `application.yaml`) | `he,en,ar` (default) | Comma-separated language codes the API can answer in. Matched against the `Accept-Language` request header. |
 | `I18N_FALLBACK_LANGUAGE` | `app.i18n.fallback-language` | `en` (default) | `en` (default) | Language used when the request has no supported language, and the per-field fallback when a translation is missing. |
 | `SERVER_ERROR_PATH` | `server.error.path` | `/error` (default in `application.yaml`) | `/error` (default) | Path of the fallback endpoint that renders servlet-level errors (filter exceptions, `sendError`) as `application/problem+json`. Same in every profile, so it is not set in the profile files. |
+| `JWT_SECRET` | `app.security.jwt.secret` | a dev-only value in `application-local.yaml` | not in the file (must be set in the environment) | HMAC key that signs and verifies admin access tokens (HS256). At least 32 bytes; startup fails if it is missing or shorter. Generate one with `openssl rand -base64 48`. Never commit the production value. Changing it signs every admin out. |
+| `JWT_ISSUER` | `app.security.jwt.issuer` | `clothing-store-be` (default in `application.yaml`) | `clothing-store-be` (default) | `iss` claim written into tokens; tokens with another issuer are rejected. |
+| `ADMIN_TOKEN_TTL` | `app.security.jwt.access-token-ttl` | `2h` (default) | `2h` (default) | Lifetime of an admin access token. Spring duration format. There is no refresh token: the admin signs in again after it expires. |
+| `JWT_CLOCK_SKEW` | `app.security.jwt.clock-skew` | `60s` (default in `application.yaml`) | `60s` (default) | Tolerance for clock differences when checking a token's `exp` and `nbf`. Must not be negative. A token without `exp` is always rejected. |
+| `LOGIN_MAX_FAILED_ATTEMPTS` | `app.security.login.max-failed-attempts` | `5` (default) | `5` (default) | Failed admin logins allowed for one email within `LOGIN_LOCKOUT_WINDOW` before further attempts get `429`. |
+| `LOGIN_LOCKOUT_WINDOW` | `app.security.login.lockout-window` | `15m` (default) | `15m` (default) | Window in which failures are counted, and how long the lockout lasts after the last allowed failure. |
 | `SPRING_PROFILES_ACTIVE` | `spring.profiles.active` | — | `prod` | The profile to use, given at run time only |
 
 With the `prod` profile and no environment variables, startup fails fast:
 
 - An empty `FRONTEND_ORIGINS` fails `CorsProperties` validation (`app.cors.allowedOrigins: must not be empty`).
+- A missing `JWT_SECRET` fails with `Could not resolve placeholder 'JWT_SECRET'`, and one shorter than 32 bytes fails `JwtProperties` validation (`app.security.jwt.secret: must be at least 32 characters long`).
 - An empty `MONGODB_URI` fails when the Mongo client is created (`The connection string is invalid. Connection strings must start with either 'mongodb://' or 'mongodb+srv://'`). It never falls back to `localhost`.
 
 ### Pagination limits
@@ -118,6 +125,23 @@ java -jar target/*.jar --spring.profiles.active=local
 
 In IntelliJ IDEA, open the `ClothingStoreBeApplication` run configuration and set **Active profiles** to `local`.
 
+### Local admin login
+
+The seed creates one local administrator in the `users` collection when no user with its email exists:
+
+- email `admin@local.test`
+- password `local-admin-pass`
+
+These credentials are for local development only. Sign in with:
+
+```bash
+curl -s -X POST http://localhost:8080/api/v1/auth/admin/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"admin@local.test","password":"local-admin-pass"}'
+```
+
+and send the returned `accessToken` as `Authorization: Bearer <accessToken>` to `/api/v1/admin/**`. On a local database created before SCRUM-40, add the admin without wiping data: `docker compose exec mongo mongosh --quiet /docker-entrypoint-initdb.d/seed.js`.
+
 When the app is ready it logs `Clothing Store backend started successfully with active profiles: [local]`.
 
 - Swagger UI: http://localhost:8080/swagger-ui.html
@@ -140,23 +164,27 @@ ClothingStoreBeApplication.java   entry point, logs the startup message
 controller/   REST controllers (HTTP only)
 service/      business logic
 repository/   Spring Data repositories and the @Repository custom fragment
-model/        MongoDB documents (Category, Product, ProductVariant, Promotion, Cart), the ProductSort option and the priced cart values the cart mapper reads
+model/        MongoDB documents (Category, Product, ProductVariant, Promotion, Cart, User), the ProductSort option, the priced cart values the cart mapper reads and the in-memory failed-login counter
 dto/          response records, one top-level type per file
 mapper/       MapStruct mappers for every document-to-DTO conversion, money formatting and page envelopes
 exception/    exceptions, error codes and the global ProblemDetail handler
-config/       configuration classes, the UTC Clock bean and @ConfigurationProperties records
+config/       configuration classes (including SecurityConfig and JwtConfig), the UTC Clock bean and @ConfigurationProperties records
 constants/    fixed literals: messages, patterns, sort parameter names
 validation/   Bean Validation constraints that check request values against configured limits
 ```
 
-Inside `controller`, `service`, `repository`, `model`, `dto`, `mapper` and `exception`, classes are grouped in domain sub-packages: `cart/`, `category/`, `product/`, `promotion/`, plus `common/` for shared types (`PageResponse`, `Money`, `ImageResponse`, `FieldErrorResponse`, `MoneyMapper`, `ErrorCode`, `ResourceNotFoundException`, `ConflictException`, `GlobalExceptionHandler`). Example: `repository/product/ProductRepository`. `config`, `constants` and `validation` stay flat. Tests mirror the same packages.
+Inside `controller`, `service`, `repository`, `model`, `dto`, `mapper` and `exception`, classes are grouped in domain sub-packages: `cart/`, `category/`, `product/`, `promotion/`, `auth/` (admin login), `admin/` (protected admin endpoints), `user/`, plus `common/` for shared types (`PageResponse`, `Money`, `ImageResponse`, `FieldErrorResponse`, `MoneyMapper`, `ErrorCode`, `ResourceNotFoundException`, `ConflictException`, `GlobalExceptionHandler`). Example: `repository/product/ProductRepository`. `config`, `constants` and `validation` stay flat. Tests mirror the same packages.
 
 Conventions: Lombok `@RequiredArgsConstructor` for injection and `@Slf4j` for logging; MapStruct for all mapping; DTOs and documents hold fields only; tunables come from `application.yaml`; no comments in source code.
 
-## API (v1, public, no authentication)
+## API (v1)
+
+The storefront and guest-cart endpoints are public and need no authentication. Endpoints under `/api/v1/admin/**` require an administrator access token (see [Admin authorization](#admin-authorization)).
 
 | Endpoint | Description |
 |---|---|
+| `POST /api/v1/auth/admin/login` | Public. Signs an administrator in and returns an access token. |
+| `GET /api/v1/admin/me` | Admin only. The signed-in administrator `{ id, email, role }`. |
 | `GET /api/v1/categories` | Active categories, sorted by `displayOrder` and then the stored `name` object (English first) |
 | `GET /api/v1/categories/{slug}` | One active category. Returns 404 `CATEGORY_NOT_FOUND` if missing or inactive, and 400 `VALIDATION_ERROR` (field `slug`) if the slug is malformed. |
 | `GET /api/v1/products?category=&featured=&page=0&size=20&sort=newest` | Paginated active product cards. `page` is 0..`max-page` (10000) and `size` is 1..`max-page-size` (50), with `size` defaulting to `default-page-size` (20). `sort` is one of `newest`, `name`, `price_asc`, `price_desc`; `name` sorts by the name in the resolved language (`name.<lang>`), then by the English name for products without that translation, then by id. MongoDB's default binary string order is used, and products without a translation in the resolved language sort first. A malformed `category` returns 400 `VALIDATION_ERROR` (field `category`) and an unknown or inactive one returns 404 `CATEGORY_NOT_FOUND`. |
@@ -173,7 +201,8 @@ All endpoints accept `Accept-Language` and answer with `Vary: Accept-Language`; 
 Money is returned as `{ "amount": "49.90", "currency": "ILS" }`. Errors use RFC 9457 problem details (`application/problem+json`) with `type`, `title`, `status`, `detail` and a stable `code`. The codes are:
 
 - Domain: `CATEGORY_NOT_FOUND`, `PRODUCT_NOT_FOUND`, `CART_NOT_FOUND`, `CART_ITEM_NOT_FOUND`, `VARIANT_UNAVAILABLE`, `INSUFFICIENT_STOCK`, `CART_ITEM_LIMIT_EXCEEDED`, `CART_CONFLICT`.
-- Request and framework: `VALIDATION_ERROR`, `ROUTE_NOT_FOUND` (404), `METHOD_NOT_ALLOWED` (405), `NOT_ACCEPTABLE` (406), `UNSUPPORTED_MEDIA_TYPE` (415).
+- Security: `AUTHENTICATION_REQUIRED` (401), `ACCESS_DENIED` (403), `INVALID_CREDENTIALS` (401), `TOO_MANY_LOGIN_ATTEMPTS` (429).
+- Request and framework: `VALIDATION_ERROR` (also returned, with an empty `errors` list, when Spring Security's request firewall rejects a URL, for example a path containing an encoded `.`, `%`, line feed or carriage return), `ROUTE_NOT_FOUND` (404), `METHOD_NOT_ALLOWED` (405), `NOT_ACCEPTABLE` (406), `UNSUPPORTED_MEDIA_TYPE` (415).
 - Server: `INTERNAL_ERROR` (500) and `SERVICE_UNAVAILABLE` (503 when MongoDB is unreachable).
 
 Validation errors also include `errors: [{ field, message }]`.
@@ -311,7 +340,90 @@ Carts live in the `carts` collection:
 
 Index: `ttl_carts_updated_at` on `{ updatedAt: 1 }` with `expireAfterSeconds` from `CART_INACTIVE_EXPIRY`.
 
-CORS: `/api/v1/cart/**` allows `GET`, `HEAD`, `POST`, `PATCH`, `DELETE` and `OPTIONS`; the rest of `/api/**` stays read-only (`GET`, `HEAD`, `OPTIONS`). Both allow only the `Content-Type`, `Accept`, `Accept-Language` and `X-Cart-Id` request headers, the configured origins, and no credentials.
+CORS: `/api/v1/cart/**` allows `GET`, `HEAD`, `POST`, `PATCH`, `DELETE` and `OPTIONS`; the rest of `/api/**` stays read-only (`GET`, `HEAD`, `OPTIONS`). Both allow only the `Content-Type`, `Accept`, `Accept-Language` and `X-Cart-Id` request headers, the configured origins, and no credentials. `/api/v1/auth/**` (`POST`, `OPTIONS`) allows `Content-Type`, `Accept` and `Accept-Language`; the login request never carries a token. `/api/v1/admin/**` (`GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`) allows `Content-Type`, `Accept`, `Accept-Language` and `Authorization`. Both accept the configured origins only and no credentials. `Authorization` is allowed **only** on `/api/v1/admin/**`, so the frontend must attach the token only to admin requests; otherwise the browser blocks the public or login request after the preflight.
+
+## Admin authorization
+
+Roles: `ADMIN` and `CUSTOMER` (stored on the user). Guests are not a role: they send no token and can use only the storefront and guest-cart endpoints.
+
+Every protected operation declares its role with `@PreAuthorize`. Every controller in `controller/admin/` carries a class-level `@PreAuthorize(SecurityConstants.HAS_ROLE_ADMIN)`; a test fails the build if one does not. In addition, `SecurityConfig` requires the `ADMIN` role for every `/api/v1/admin/**` URL as a safety net. Everything else is public.
+
+Tokens are stateless JWTs signed with HS256 using `JWT_SECRET`. Claims: `sub` (user id), `email`, `roles` (for example `["ADMIN"]`), `iss`, `iat` and `exp`. The signature, issuer and expiry are verified on every admin request; `exp` is required, and `exp`/`nbf` are checked with a tolerance of `JWT_CLOCK_SKEW` (60 seconds by default). A bearer token is read only on `/api/v1/admin/**`; a stale or invalid `Authorization` header sent to a public endpoint is ignored there. Sessions, cookies, CSRF tokens, form login and HTTP Basic are not used. Responses under `/api/v1/auth/**` and `/api/v1/admin/**` carry `Cache-Control: no-cache, no-store, max-age=0, must-revalidate`; public responses keep their previous caching headers.
+
+`POST /api/v1/auth/admin/login`
+
+Request: `{ "email": "admin@example.com", "password": "..." }`. `email` is required, a valid email address and at most 254 characters, and is matched case-insensitively. `password` is required and at most 128 characters.
+
+Response `200`:
+
+```json
+{ "accessToken": "eyJ...", "tokenType": "Bearer", "expiresAt": "2026-01-10T14:00:00Z" }
+```
+
+| Status | `code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | Missing, blank, malformed or too long `email` or `password`; missing or malformed JSON. Fields are listed in `errors`. |
+| 401 | `INVALID_CREDENTIALS` | Unknown email, wrong password, inactive user, or a user who is not an `ADMIN`. The body is identical in every case, and a password check runs even for an unknown email so the response time does not reveal which emails exist. |
+| 429 | `TOO_MANY_LOGIN_ATTEMPTS` | `LOGIN_MAX_FAILED_ATTEMPTS` failures for this email within `LOGIN_LOCKOUT_WINDOW`. Every attempt, even with the correct password, is rejected until the lockout ends. The response has a `Retry-After` header and a `retryAfterSeconds` property, both in seconds. A successful login resets the counter. |
+
+Each attempt is reserved atomically before the password is checked and counts as a failure unless it succeeds, so concurrent requests for one email can never get more than `LOGIN_MAX_FAILED_ATTEMPTS` password checks within a window.
+
+The failure counter is kept in memory per application instance and is reset by a restart. Expired entries are dropped.
+
+`GET /api/v1/admin/me` with `Authorization: Bearer <accessToken>`
+
+Response `200`: `{ "id": "...", "email": "admin@example.com", "role": "ADMIN" }`. Password hashes and token internals are never returned.
+
+| Status | `code` | When |
+|---|---|---|
+| 401 | `AUTHENTICATION_REQUIRED` | Missing, malformed, expired or tampered token, a token signed with another key or issued by another issuer, or a token whose user no longer exists or is inactive. Carries `WWW-Authenticate: Bearer`. |
+| 403 | `ACCESS_DENIED` | A valid token without the `ADMIN` role, for example a `CUSTOMER` token. |
+
+Tokens stay valid until they expire. A deactivated or deleted admin is rejected by `/api/v1/admin/me`, which checks the database; other admin endpoints rely on the token alone. To sign every admin out immediately, rotate `JWT_SECRET`.
+
+Swagger UI lists the `bearerAuth` scheme; use **Authorize** with the access token to call admin endpoints.
+
+Users live in the `users` collection:
+
+| Field | Type | Notes |
+|---|---|---|
+| `_id` | ObjectId | the token `sub` and the `id` returned by `/api/v1/admin/me` |
+| `email` | string | stored lowercase; unique index `uk_users_email` |
+| `passwordHash` | string | BCrypt (`$2a$`, `$2b$` or `$2y$`); never returned |
+| `role` | string | `ADMIN` or `CUSTOMER` |
+| `active` | bool | `false` blocks login and `/api/v1/admin/me` |
+| `createdAt`, `updatedAt` | date | not returned by the API |
+
+No endpoint creates users. Administrators are created by hand.
+
+### Creating the production admin
+
+1. Generate a BCrypt hash of the admin password on a trusted machine. `htpasswd` prompts for the password twice, so it never appears in the shell history or the process list:
+
+   ```bash
+   htpasswd -nBC 12 "" | tr -d ':\n'
+   ```
+
+   This prints a `$2y$12$...` hash, which the backend accepts. **Cost 12 is mandatory**: a login for an unknown email is checked against a fixed cost-12 dummy hash, so real admin hashes must use the same cost to keep response times indistinguishable. Do not store the plain password anywhere.
+
+2. Insert the document into the Atlas `users` collection by hand, with `mongosh` or Atlas Data Explorer:
+
+   ```javascript
+   db.users.insertOne({
+     email: 'owner@example.com',
+     passwordHash: '$2y$12$<hash from step 1>',
+     role: 'ADMIN',
+     active: true,
+     createdAt: new Date(),
+     updatedAt: new Date(),
+   });
+   ```
+
+   Write the email in lowercase. The unique index `uk_users_email` is created by the backend on startup.
+
+3. Sign in with `POST /api/v1/auth/admin/login`. To disable an admin, set `active: false`; to change the password, replace `passwordHash` with a new hash.
+
+The `users` collection is **never** synced from local or seed data to Atlas, by any script or data-copy step. Production admins exist only because someone inserted them by hand as above. The local `admin@local.test` account and its password exist only in the local Docker database.
 
 ## Deployment (Render)
 
@@ -321,7 +433,8 @@ Set these environment variables on the Render service:
 - `MONGODB_URI`: the Atlas connection string for a least-privilege database user. This user also needs permission to create indexes, because `spring.data.mongodb.auto-index-creation` is enabled.
 - `FRONTEND_ORIGINS`: the deployed frontend origin(s)
 - `STORE_CURRENCY`: optional, since `application-prod.yaml` already sets `ILS`
+- `JWT_SECRET`: required, at least 32 bytes, for example the output of `openssl rand -base64 48`. It is not in `application-prod.yaml`; without it the app does not start.
 
-`I18N_SUPPORTED_LANGUAGES` and `I18N_FALLBACK_LANGUAGE` are optional (defaults `he,en,ar` and `en`). Before deploying the localized catalog, the Atlas data must be converted to the `{ en, he, ar }` format and every variant color must get a `code`; otherwise catalog and cart endpoints fail on the old documents.
+`I18N_SUPPORTED_LANGUAGES` and `I18N_FALLBACK_LANGUAGE` are optional (defaults `he,en,ar` and `en`), as are `JWT_ISSUER`, `ADMIN_TOKEN_TTL`, `LOGIN_MAX_FAILED_ATTEMPTS` and `LOGIN_LOCKOUT_WINDOW`. Create the first administrator by hand (see [Creating the production admin](#creating-the-production-admin)). Before deploying the localized catalog, the Atlas data must be converted to the `{ en, he, ar }` format and every variant color must get a `code`; otherwise catalog and cart endpoints fail on the old documents.
 
 `PORT` is provided by Render. The OS environment overrides the empty values in `application-prod.yaml`.

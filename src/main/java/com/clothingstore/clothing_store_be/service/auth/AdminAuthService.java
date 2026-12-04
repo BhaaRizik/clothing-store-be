@@ -32,13 +32,10 @@ public class AdminAuthService {
     public AdminLoginResponse loginAdmin(AdminLoginRequest loginRequest) {
         String normalizedEmail = normalizeEmail(loginRequest.email());
         reserveLoginAttempt(normalizedEmail);
-        Optional<User> user = userRepository.findByEmail(normalizedEmail);
-        String passwordHash = user.map(User::passwordHash).orElse(SecurityConstants.DUMMY_PASSWORD_HASH);
+        Optional<User> activeAdmin = userRepository.findByEmailAndActiveTrueAndRole(normalizedEmail, UserRole.ADMIN);
+        String passwordHash = activeAdmin.map(User::passwordHash).orElse(SecurityConstants.DUMMY_PASSWORD_HASH);
         boolean passwordMatches = passwordEncoder.matches(loginRequest.password(), passwordHash);
-        Optional<User> authenticatedAdmin = user
-                .filter(candidate -> passwordMatches)
-                .filter(User::active)
-                .filter(candidate -> candidate.role() == UserRole.ADMIN);
+        Optional<User> authenticatedAdmin = activeAdmin.filter(candidate -> passwordMatches);
         if (authenticatedAdmin.isEmpty()) {
             log.warn(LogMessages.ADMIN_LOGIN_FAILED);
             throw new InvalidCredentialsException();

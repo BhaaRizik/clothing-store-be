@@ -18,4 +18,5 @@ public final class CartConstants {
     public static final String UPDATED_AT_FIELD = "updatedAt";
     public static final String INACTIVE_CART_EXPIRY_INDEX = "ttl_carts_updated_at";
     public static final String MAX_ITEM_QUANTITY_PROPERTY = "maxItemQuantity";
+    public static final int AVAILABLE_STOCK_EXCLUSIVE_MINIMUM = 0;
 }

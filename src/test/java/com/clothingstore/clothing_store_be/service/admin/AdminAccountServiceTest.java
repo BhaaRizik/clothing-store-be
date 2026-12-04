@@ -15,7 +15,9 @@ import java.time.Instant;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -39,31 +41,20 @@ class AdminAccountServiceTest {
 
     @Test
     void returnsTheProfileOfAnActiveAdmin() {
-        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user(UserRole.ADMIN, true)));
+        when(userRepository.findByIdAndActiveTrueAndRole(USER_ID, UserRole.ADMIN))
+                .thenReturn(Optional.of(user(UserRole.ADMIN, true)));
 
         assertThat(adminAccountService.findCurrentAdmin(USER_ID))
                 .contains(new AdminProfileResponse(USER_ID, "admin@example.test", "ADMIN"));
     }
 
     @Test
-    void returnsEmptyForADeletedUser() {
-        when(userRepository.findById(USER_ID)).thenReturn(Optional.empty());
+    void returnsEmptyWhenTheQueryFindsNoActiveAdminForADeletedInactiveOrDemotedUser() {
+        when(userRepository.findByIdAndActiveTrueAndRole(USER_ID, UserRole.ADMIN)).thenReturn(Optional.empty());
 
         assertThat(adminAccountService.findCurrentAdmin(USER_ID)).isEmpty();
-    }
-
-    @Test
-    void returnsEmptyForAnInactiveAdmin() {
-        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user(UserRole.ADMIN, false)));
-
-        assertThat(adminAccountService.findCurrentAdmin(USER_ID)).isEmpty();
-    }
-
-    @Test
-    void returnsEmptyForAUserWhoIsNoLongerAnAdmin() {
-        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user(UserRole.CUSTOMER, true)));
-
-        assertThat(adminAccountService.findCurrentAdmin(USER_ID)).isEmpty();
+        verify(userRepository).findByIdAndActiveTrueAndRole(USER_ID, UserRole.ADMIN);
+        verifyNoMoreInteractions(userRepository);
     }
 
     @Test

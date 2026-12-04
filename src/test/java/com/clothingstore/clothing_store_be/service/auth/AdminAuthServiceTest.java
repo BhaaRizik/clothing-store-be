@@ -71,7 +71,7 @@ class AdminAuthServiceTest {
     @Test
     void activeAdminWithCorrectPasswordGetsABearerToken() {
         User admin = user(UserRole.ADMIN, true);
-        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(admin));
+        when(userRepository.findByEmailAndActiveTrueAndRole(EMAIL, UserRole.ADMIN)).thenReturn(Optional.of(admin));
         when(passwordEncoder.matches(PASSWORD, HASH)).thenReturn(true);
         when(adminTokenService.issueAdminAccessToken(admin)).thenReturn(token());
 
@@ -85,19 +85,19 @@ class AdminAuthServiceTest {
     @Test
     void emailIsLowercasedBeforeLookupAndThrottling() {
         User admin = user(UserRole.ADMIN, true);
-        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(admin));
+        when(userRepository.findByEmailAndActiveTrueAndRole(EMAIL, UserRole.ADMIN)).thenReturn(Optional.of(admin));
         when(passwordEncoder.matches(PASSWORD, HASH)).thenReturn(true);
         when(adminTokenService.issueAdminAccessToken(admin)).thenReturn(token());
 
         adminAuthService.loginAdmin(new AdminLoginRequest("Admin@Example.TEST", PASSWORD));
 
         verify(loginAttemptService).reserveLoginAttempt(EMAIL);
-        verify(userRepository).findByEmail(EMAIL);
+        verify(userRepository).findByEmailAndActiveTrueAndRole(EMAIL, UserRole.ADMIN);
     }
 
     @Test
     void unknownEmailStillRunsThePasswordEncoderAgainstTheDummyHash() {
-        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
+        when(userRepository.findByEmailAndActiveTrueAndRole(EMAIL, UserRole.ADMIN)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> adminAuthService.loginAdmin(new AdminLoginRequest(EMAIL, PASSWORD)))
                 .isInstanceOf(InvalidCredentialsException.class);
@@ -110,7 +110,7 @@ class AdminAuthServiceTest {
 
     @Test
     void wrongPasswordIsRejectedAndRecorded() {
-        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user(UserRole.ADMIN, true)));
+        when(userRepository.findByEmailAndActiveTrueAndRole(EMAIL, UserRole.ADMIN)).thenReturn(Optional.of(user(UserRole.ADMIN, true)));
         when(passwordEncoder.matches(PASSWORD, HASH)).thenReturn(false);
 
         assertThatThrownBy(() -> adminAuthService.loginAdmin(new AdminLoginRequest(EMAIL, PASSWORD)))
@@ -122,27 +122,27 @@ class AdminAuthServiceTest {
     }
 
     @Test
-    void inactiveAdminWithCorrectPasswordIsRejected() {
-        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user(UserRole.ADMIN, false)));
-        when(passwordEncoder.matches(PASSWORD, HASH)).thenReturn(true);
+    void inactiveAdminIsNotFoundByTheQueryAndIsCheckedAgainstTheDummyHash() {
+        when(userRepository.findByEmailAndActiveTrueAndRole(EMAIL, UserRole.ADMIN)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> adminAuthService.loginAdmin(new AdminLoginRequest(EMAIL, PASSWORD)))
                 .isInstanceOf(InvalidCredentialsException.class);
 
+        verify(passwordEncoder).matches(PASSWORD, SecurityConstants.DUMMY_PASSWORD_HASH);
         verify(loginAttemptService).reserveLoginAttempt(EMAIL);
         verify(loginAttemptService, never()).resetFailedLogins(anyString());
         verifyNoInteractions(adminTokenService);
     }
 
     @Test
-    void customerWithCorrectPasswordIsRejectedWithTheSameError() {
-        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user(UserRole.CUSTOMER, true)));
-        when(passwordEncoder.matches(PASSWORD, HASH)).thenReturn(true);
+    void customerIsNotFoundByTheQueryAndGetsTheSameErrorAfterTheDummyHashCheck() {
+        when(userRepository.findByEmailAndActiveTrueAndRole(EMAIL, UserRole.ADMIN)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> adminAuthService.loginAdmin(new AdminLoginRequest(EMAIL, PASSWORD)))
                 .isInstanceOf(InvalidCredentialsException.class)
                 .hasMessage("The email or password is incorrect.");
 
+        verify(passwordEncoder).matches(PASSWORD, SecurityConstants.DUMMY_PASSWORD_HASH);
         verify(loginAttemptService).reserveLoginAttempt(EMAIL);
         verify(loginAttemptService, never()).resetFailedLogins(anyString());
         verifyNoInteractions(adminTokenService);

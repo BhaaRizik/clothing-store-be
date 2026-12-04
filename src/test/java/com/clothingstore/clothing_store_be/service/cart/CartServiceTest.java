@@ -1,5 +1,6 @@
 package com.clothingstore.clothing_store_be.service.cart;
 
+import com.clothingstore.clothing_store_be.constants.CartConstants;
 import com.clothingstore.clothing_store_be.config.CartProperties;
 import com.clothingstore.clothing_store_be.config.I18nProperties;
 import com.clothingstore.clothing_store_be.config.StoreProperties;
@@ -53,6 +54,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -115,8 +117,20 @@ class CartServiceTest {
     }
 
     private void givenVariantAndProduct(ProductVariant variant, Product product) {
-        when(productVariantRepository.findById(variant.id())).thenReturn(Optional.of(variant));
-        when(productRepository.findById(product.id())).thenReturn(Optional.of(product));
+        when(productVariantRepository.findByIdAndActiveTrueAndStockQuantityGreaterThan(variant.id(),
+                CartConstants.AVAILABLE_STOCK_EXCLUSIVE_MINIMUM)).thenReturn(Optional.of(variant));
+        when(productRepository.findByIdAndActiveTrue(product.id())).thenReturn(Optional.of(product));
+    }
+
+    private void givenNoAvailableVariant() {
+        when(productVariantRepository.findByIdAndActiveTrueAndStockQuantityGreaterThan(VARIANT_ID,
+                CartConstants.AVAILABLE_STOCK_EXCLUSIVE_MINIMUM)).thenReturn(Optional.empty());
+    }
+
+    private void givenAvailableVariantWithoutActiveProduct() {
+        when(productVariantRepository.findByIdAndActiveTrueAndStockQuantityGreaterThan(VARIANT_ID,
+                CartConstants.AVAILABLE_STOCK_EXCLUSIVE_MINIMUM)).thenReturn(Optional.of(variant(VARIANT_ID, PRODUCT_ID, 5, true)));
+        when(productRepository.findByIdAndActiveTrue(PRODUCT_ID)).thenReturn(Optional.empty());
     }
 
     private void givenCatalog(List<Product> products, List<ProductVariant> variants) {
@@ -282,21 +296,23 @@ class CartServiceTest {
         assertThat(cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 3), Locale.ENGLISH).itemCount()).isEqualTo(3);
     }
 
-    @ParameterizedTest
-    @CsvSource(nullValues = "null", value = {"0, true", "-2, true", "null, true", "5, false", "5, null"})
-    void addOfOutOfStockOrInactiveVariantIsUnavailable(Integer stock, Boolean active) {
+    @Test
+    void addOfVariantThatTheAvailabilityQueryDoesNotFindIsUnavailable() {
         givenCart(cart());
-        when(productVariantRepository.findById(VARIANT_ID)).thenReturn(Optional.of(variant(VARIANT_ID, PRODUCT_ID, stock, active)));
+        givenNoAvailableVariant();
 
         assertThatThrownBy(() -> cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 1), Locale.ENGLISH))
                 .isInstanceOf(VariantUnavailableException.class);
+        verify(productVariantRepository).findByIdAndActiveTrueAndStockQuantityGreaterThan(VARIANT_ID,
+                CartConstants.AVAILABLE_STOCK_EXCLUSIVE_MINIMUM);
+        verifyNoInteractions(productRepository);
         verify(cartRepository, never()).save(any());
     }
 
     @Test
     void addOfUnknownVariantIsUnavailable() {
         givenCart(cart());
-        when(productVariantRepository.findById(VARIANT_ID)).thenReturn(Optional.empty());
+        givenNoAvailableVariant();
 
         assertThatThrownBy(() -> cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 1), Locale.ENGLISH))
                 .isInstanceOf(VariantUnavailableException.class);
@@ -315,7 +331,7 @@ class CartServiceTest {
     @Test
     void addOfVariantWhoseProductIsInactiveIsUnavailable() {
         givenCart(cart());
-        givenVariantAndProduct(variant(VARIANT_ID, PRODUCT_ID, 5, true), product(PRODUCT_ID, "10.00", null, false));
+        givenAvailableVariantWithoutActiveProduct();
 
         assertThatThrownBy(() -> cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 1), Locale.ENGLISH))
                 .isInstanceOf(VariantUnavailableException.class);
@@ -324,8 +340,7 @@ class CartServiceTest {
     @Test
     void addOfVariantWhoseProductIsMissingIsUnavailable() {
         givenCart(cart());
-        when(productVariantRepository.findById(VARIANT_ID)).thenReturn(Optional.of(variant(VARIANT_ID, PRODUCT_ID, 5, true)));
-        when(productRepository.findById(PRODUCT_ID)).thenReturn(Optional.empty());
+        givenAvailableVariantWithoutActiveProduct();
 
         assertThatThrownBy(() -> cartService.addCartItem(CART_ID, new AddCartItemRequest(VARIANT_ID, 1), Locale.ENGLISH))
                 .isInstanceOf(VariantUnavailableException.class);
@@ -397,7 +412,7 @@ class CartServiceTest {
     @Test
     void patchOfLineWhoseVariantBecameInactiveIsUnavailable() {
         givenCart(cart(item(PRODUCT_ID, VARIANT_ID, 1, "60.00", EARLIER)));
-        when(productVariantRepository.findById(VARIANT_ID)).thenReturn(Optional.of(variant(VARIANT_ID, PRODUCT_ID, 5, false)));
+        givenNoAvailableVariant();
 
         assertThatThrownBy(() -> cartService.updateCartItemQuantity(CART_ID, VARIANT_ID, new UpdateCartItemRequest(1), Locale.ENGLISH))
                 .isInstanceOf(VariantUnavailableException.class);
@@ -565,8 +580,8 @@ class CartServiceTest {
 
         verify(productRepository).findAllById(List.of(PRODUCT_ID));
         verify(productVariantRepository).findAllById(List.of(VARIANT_ID, OTHER_VARIANT_ID));
-        verify(productRepository, never()).findById(any());
-        verify(productVariantRepository, never()).findById(any());
+        verify(productRepository, never()).findByIdAndActiveTrue(any());
+        verify(productVariantRepository, never()).findByIdAndActiveTrueAndStockQuantityGreaterThan(any(), anyInt());
     }
 
     @Test

@@ -8,4 +8,6 @@ import java.util.Optional;
 public interface ProductRepository extends MongoRepository<Product, String>, ProductRepositoryCustom {
 
     Optional<Product> findBySlugAndActiveTrue(String slug);
+
+    Optional<Product> findByIdAndActiveTrue(String id);
 }

@@ -133,16 +133,14 @@ public class CartService {
     private ProductVariant requireAvailableVariant(String variantId) {
         return Optional.ofNullable(variantId)
                 .filter(ObjectId::isValid)
-                .flatMap(productVariantRepository::findById)
-                .filter(CartServiceUtils::isActiveVariant)
-                .filter(variant -> CartServiceUtils.stockOf(variant) > 0)
+                .flatMap(validVariantId -> productVariantRepository.findByIdAndActiveTrueAndStockQuantityGreaterThan(
+                        validVariantId, CartConstants.AVAILABLE_STOCK_EXCLUSIVE_MINIMUM))
                 .orElseThrow(VariantUnavailableException::new);
     }
 
     private Product requireAvailableProduct(ProductVariant variant) {
         return Optional.ofNullable(variant.productId())
-                .flatMap(productRepository::findById)
-                .filter(Product::active)
+                .flatMap(productRepository::findByIdAndActiveTrue)
                 .orElseThrow(VariantUnavailableException::new);
     }
 

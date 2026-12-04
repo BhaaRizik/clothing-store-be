@@ -2,8 +2,12 @@ package com.clothingstore.clothing_store_be.exception.common;
 
 import com.clothingstore.clothing_store_be.constants.ErrorMessages;
 import com.clothingstore.clothing_store_be.constants.LogMessages;
+import com.clothingstore.clothing_store_be.constants.SecurityConstants;
 import com.clothingstore.clothing_store_be.constants.ValidationConstants;
 import com.clothingstore.clothing_store_be.dto.common.FieldErrorResponse;
+import com.clothingstore.clothing_store_be.exception.auth.AuthenticationRequiredException;
+import com.clothingstore.clothing_store_be.exception.auth.InvalidCredentialsException;
+import com.clothingstore.clothing_store_be.exception.auth.TooManyLoginAttemptsException;
 import com.mongodb.MongoSocketException;
 import com.mongodb.MongoTimeoutException;
 import jakarta.validation.ConstraintViolation;
@@ -21,6 +25,8 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
@@ -61,6 +67,40 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 exception.getMessage(), exception.getCode());
         exception.getProblemProperties().forEach(problem::setProperty);
         return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
+    }
+
+    @ExceptionHandler(InvalidCredentialsException.class)
+    ResponseEntity<ProblemDetail> handleInvalidCredentials(InvalidCredentialsException exception) {
+        ProblemDetail problem = problemDetailFactory.createCodedProblem(HttpStatus.UNAUTHORIZED,
+                ErrorMessages.INVALID_CREDENTIALS_TITLE, ErrorMessages.INVALID_CREDENTIALS_DETAIL,
+                ErrorCode.INVALID_CREDENTIALS);
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(problem);
+    }
+
+    @ExceptionHandler(AuthenticationRequiredException.class)
+    ResponseEntity<ProblemDetail> handleAuthenticationRequired(AuthenticationRequiredException exception) {
+        ProblemDetail problem = problemDetailFactory.createCodedProblem(HttpStatus.UNAUTHORIZED,
+                ErrorMessages.AUTHENTICATION_REQUIRED_TITLE, ErrorMessages.AUTHENTICATION_REQUIRED_DETAIL,
+                ErrorCode.AUTHENTICATION_REQUIRED);
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .header(HttpHeaders.WWW_AUTHENTICATE, SecurityConstants.BEARER_TOKEN_TYPE)
+                .body(problem);
+    }
+
+    @ExceptionHandler(TooManyLoginAttemptsException.class)
+    ResponseEntity<ProblemDetail> handleTooManyLoginAttempts(TooManyLoginAttemptsException exception) {
+        ProblemDetail problem = problemDetailFactory.createCodedProblem(HttpStatus.TOO_MANY_REQUESTS,
+                ErrorMessages.TOO_MANY_LOGIN_ATTEMPTS_TITLE, ErrorMessages.TOO_MANY_LOGIN_ATTEMPTS_DETAIL,
+                ErrorCode.TOO_MANY_LOGIN_ATTEMPTS);
+        problem.setProperty(SecurityConstants.RETRY_AFTER_SECONDS_PROPERTY, exception.getRetryAfterSeconds());
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(exception.getRetryAfterSeconds()))
+                .body(problem);
+    }
+
+    @ExceptionHandler({AccessDeniedException.class, AuthenticationException.class})
+    void rethrowSecurityException(RuntimeException exception) {
+        throw exception;
     }
 
     @ExceptionHandler(ConstraintViolationException.class)

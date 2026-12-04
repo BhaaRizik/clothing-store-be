@@ -24,6 +24,14 @@ public final class ErrorMessages {
     public static final String CART_ITEM_LIMIT_EXCEEDED_DETAIL =
             "The requested quantity exceeds the maximum allowed for one cart item.";
     public static final String CART_CONFLICT_DETAIL = "The cart was modified concurrently. Please reload it and try again.";
+    public static final String AUTHENTICATION_REQUIRED_TITLE = "Authentication required";
+    public static final String AUTHENTICATION_REQUIRED_DETAIL = "A valid access token is required to access this resource.";
+    public static final String ACCESS_DENIED_TITLE = "Access denied";
+    public static final String ACCESS_DENIED_DETAIL = "You do not have permission to access this resource.";
+    public static final String INVALID_CREDENTIALS_TITLE = "Invalid credentials";
+    public static final String INVALID_CREDENTIALS_DETAIL = "The email or password is incorrect.";
+    public static final String TOO_MANY_LOGIN_ATTEMPTS_TITLE = "Too many login attempts";
+    public static final String TOO_MANY_LOGIN_ATTEMPTS_DETAIL = "Too many failed login attempts. Please try again later.";
     public static final String MISSING_HEADER_MESSAGE = "must be provided";
     public static final String MALFORMED_REQUEST_BODY_MESSAGE = "request body is missing or malformed";
     public static final String MISSING_PRODUCT_CATEGORY_FORMAT =

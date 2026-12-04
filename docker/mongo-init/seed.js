@@ -604,3 +604,19 @@ if (db.product_variants.countDocuments({}) === 0) {
     `for ${new Set(productVariants.map((variant) => variant.productId.toHexString())).size} products` +
     (missingSlugs.length > 0 ? `; skipped missing products: ${missingSlugs.join(', ')}.` : '.'));
 }
+
+db.users.createIndex({ email: 1 }, { unique: true, name: 'uk_users_email' });
+const localAdminEmail = 'admin@local.test';
+if (db.users.countDocuments({ email: localAdminEmail }) === 0) {
+  const localAdminCreatedAt = new Date();
+  db.users.insertOne({
+    _id: ObjectId(),
+    email: localAdminEmail,
+    passwordHash: '$2y$12$GReUchyf9FuxzrC7qH7boObryHqyqZFr8PXq27Kyib3.MPo9tWJHi',
+    role: 'ADMIN',
+    active: true,
+    createdAt: localAdminCreatedAt,
+    updatedAt: localAdminCreatedAt,
+  });
+  print(`[seed] local admin user seeded: ${localAdminEmail}.`);
+}

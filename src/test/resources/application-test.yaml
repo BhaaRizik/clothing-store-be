@@ -1,3 +1,4 @@
 MONGODB_URI: mongodb://localhost:27017/clothing_store_test
 FRONTEND_ORIGINS: http://localhost:5173
 STORE_CURRENCY: ILS
+JWT_SECRET: test-only-jwt-secret-for-the-automated-test-suite

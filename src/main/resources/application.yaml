@@ -28,6 +28,15 @@ app:
   i18n:
     supported-languages: ${I18N_SUPPORTED_LANGUAGES:he,en,ar}
     fallback-language: ${I18N_FALLBACK_LANGUAGE:en}
+  security:
+    jwt:
+      secret: ${JWT_SECRET}
+      issuer: ${JWT_ISSUER:clothing-store-be}
+      access-token-ttl: ${ADMIN_TOKEN_TTL:2h}
+      clock-skew: ${JWT_CLOCK_SKEW:60s}
+    login:
+      max-failed-attempts: ${LOGIN_MAX_FAILED_ATTEMPTS:5}
+      lockout-window: ${LOGIN_LOCKOUT_WINDOW:15m}
   errors:
     status-codes:
       NOT_FOUND: ROUTE_NOT_FOUND

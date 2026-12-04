@@ -1,6 +1,7 @@
 package com.clothingstore.clothing_store_be.config;
 
 import com.clothingstore.clothing_store_be.constants.CartConstants;
+import com.clothingstore.clothing_store_be.constants.SecurityConstants;
 import com.clothingstore.clothing_store_be.exception.common.ProblemDetailFactory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -46,6 +47,21 @@ public class WebConfig implements WebMvcConfigurer {
         String[] allowedOrigins = corsProperties.allowedOrigins().toArray(String[]::new);
         String[] allowedHeaders = {HttpHeaders.CONTENT_TYPE, HttpHeaders.ACCEPT, HttpHeaders.ACCEPT_LANGUAGE,
                 CartConstants.CART_ID_HEADER};
+        String[] loginAllowedHeaders = {HttpHeaders.CONTENT_TYPE, HttpHeaders.ACCEPT, HttpHeaders.ACCEPT_LANGUAGE};
+        String[] adminAllowedHeaders = {HttpHeaders.CONTENT_TYPE, HttpHeaders.ACCEPT, HttpHeaders.ACCEPT_LANGUAGE,
+                HttpHeaders.AUTHORIZATION};
+        registry.addMapping(SecurityConstants.AUTH_PATH_PATTERN)
+                .allowedOrigins(allowedOrigins)
+                .allowedMethods("POST", "OPTIONS")
+                .allowedHeaders(loginAllowedHeaders)
+                .allowCredentials(false)
+                .maxAge(3600);
+        registry.addMapping(SecurityConstants.ADMIN_PATH_PATTERN)
+                .allowedOrigins(allowedOrigins)
+                .allowedMethods("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
+                .allowedHeaders(adminAllowedHeaders)
+                .allowCredentials(false)
+                .maxAge(3600);
         registry.addMapping(CartConstants.CART_CORS_PATH_PATTERN)
                 .allowedOrigins(allowedOrigins)
                 .allowedMethods("GET", "HEAD", "POST", "PATCH", "DELETE", "OPTIONS")

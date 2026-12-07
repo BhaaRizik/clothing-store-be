@@ -44,7 +44,11 @@ class AdminTokenEdgeCaseApiIntegrationTests {
 
     private static final Duration DECODER_CLOCK_SKEW = Duration.ofSeconds(60);
     private static final List<String> PUBLIC_PATH_PREFIXES = List.of("/api/v1/categories", "/api/v1/products",
-            "/api/v1/promotions", "/api/v1/cart", "/api/v1/auth/admin/login", "/v3/api-docs", "/swagger-ui", "/error");
+            "/api/v1/promotions", "/api/v1/cart", "/api/v1/auth/admin/login", "/api/v1/checkout", "/api/v1/orders",
+            "/api/v1/payments", "/v3/api-docs", "/swagger-ui", "/error");
+    private static final Set<String> GUEST_CHECKOUT_WRITES = Set.of("/api/v1/checkout/quote",
+            "/api/v1/checkout/payments", "/api/v1/payments/webhooks",
+            "/api/v1/payments/mock/{providerPaymentId}/complete");
     private static final Set<String> NON_ADMIN_METHODS = Set.of("POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE");
 
     @LocalServerPort
@@ -264,7 +268,12 @@ class AdminTokenEdgeCaseApiIntegrationTests {
                 assertThat(mapping.getPatternValues()).as("unprotected write %s", mapping)
                         .allSatisfy(pattern -> assertThat(pattern).satisfiesAnyOf(
                                 value -> assertThat(value).startsWith("/api/v1/cart"),
-                                value -> assertThat(value).isEqualTo("/api/v1/auth/admin/login")));
+                                value -> assertThat(value).isEqualTo("/api/v1/auth/admin/login"),
+                                value -> {
+                                    assertThat(GUEST_CHECKOUT_WRITES).contains(value);
+                                    assertThat(mapping.getMethodsCondition().getMethods())
+                                            .extracting(Enum::name).containsOnly("POST");
+                                }));
             }
         });
     }

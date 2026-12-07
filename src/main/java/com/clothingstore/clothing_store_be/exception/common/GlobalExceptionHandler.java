@@ -8,6 +8,7 @@ import com.clothingstore.clothing_store_be.dto.common.FieldErrorResponse;
 import com.clothingstore.clothing_store_be.exception.auth.AuthenticationRequiredException;
 import com.clothingstore.clothing_store_be.exception.auth.InvalidCredentialsException;
 import com.clothingstore.clothing_store_be.exception.auth.TooManyLoginAttemptsException;
+import com.clothingstore.clothing_store_be.exception.payment.InvalidPaymentSignatureException;
 import com.mongodb.MongoSocketException;
 import com.mongodb.MongoTimeoutException;
 import jakarta.validation.ConstraintViolation;
@@ -85,6 +86,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .header(HttpHeaders.WWW_AUTHENTICATE, SecurityConstants.BEARER_TOKEN_TYPE)
                 .body(problem);
+    }
+
+    @ExceptionHandler(InvalidPaymentSignatureException.class)
+    ResponseEntity<ProblemDetail> handleInvalidPaymentSignature(InvalidPaymentSignatureException exception) {
+        log.warn(LogMessages.PAYMENT_WEBHOOK_REJECTED);
+        ProblemDetail problem = problemDetailFactory.createCodedProblem(HttpStatus.UNAUTHORIZED,
+                ErrorMessages.INVALID_PAYMENT_SIGNATURE_TITLE, ErrorMessages.INVALID_PAYMENT_SIGNATURE_DETAIL,
+                ErrorCode.INVALID_PAYMENT_SIGNATURE);
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(problem);
     }
 
     @ExceptionHandler(TooManyLoginAttemptsException.class)

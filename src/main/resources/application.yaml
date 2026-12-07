@@ -25,6 +25,24 @@ app:
   cart:
     max-item-quantity: ${CART_MAX_ITEM_QUANTITY:10}
     inactive-cart-expiry: ${CART_INACTIVE_EXPIRY:30d}
+  checkout:
+    payment-ttl: ${CHECKOUT_PAYMENT_TTL:30m}
+    order-number-max-attempts: ${ORDER_NUMBER_MAX_ATTEMPTS:5}
+    fulfillment:
+      delivery:
+        enabled: ${CHECKOUT_DELIVERY_ENABLED:true}
+        fee: ${CHECKOUT_DELIVERY_FEE:30.00}
+      pickup:
+        enabled: ${CHECKOUT_PICKUP_ENABLED:true}
+        instructions:
+          he: ${CHECKOUT_PICKUP_INSTRUCTIONS_HE:איסוף משרונה מרקט, רחוב אלוף קלמן מגן 3, תל אביב-יפו. נתקשר אליך כשההזמנה תהיה מוכנה.}
+          en: ${CHECKOUT_PICKUP_INSTRUCTIONS_EN:Pick up at Sarona Market, Aluf Kalman Magen St 3, Tel Aviv-Yafo. We will call you when your order is ready.}
+          ar: ${CHECKOUT_PICKUP_INSTRUCTIONS_AR:الاستلام من سارونا ماركت، شارع ألوف كلمان ماجن 3، تل أبيب - يافا. سنتصل بك عندما يكون طلبك جاهزًا.}
+  payment:
+    provider: ${PAYMENT_PROVIDER}
+    return-base-url: ${PAYMENT_RETURN_BASE_URL}
+    mock:
+      webhook-secret: ${PAYMENT_MOCK_WEBHOOK_SECRET:}
   i18n:
     supported-languages: ${I18N_SUPPORTED_LANGUAGES:he,en,ar}
     fallback-language: ${I18N_FALLBACK_LANGUAGE:en}

@@ -1,6 +1,9 @@
 package com.clothingstore.clothing_store_be.config;
 
 import com.clothingstore.clothing_store_be.constants.CartConstants;
+import com.clothingstore.clothing_store_be.constants.CheckoutConstants;
+import com.clothingstore.clothing_store_be.constants.OrderConstants;
+import com.clothingstore.clothing_store_be.constants.PaymentConstants;
 import com.clothingstore.clothing_store_be.constants.SecurityConstants;
 import com.clothingstore.clothing_store_be.exception.common.ProblemDetailFactory;
 import lombok.RequiredArgsConstructor;
@@ -22,7 +25,7 @@ import tools.jackson.databind.type.LogicalType;
 @RequiredArgsConstructor
 @Import(ProblemDetailFactory.class)
 @EnableConfigurationProperties({CorsProperties.class, CatalogPaginationProperties.class, CatalogSlugProperties.class,
-        CartProperties.class, ErrorProperties.class, I18nProperties.class})
+        CartProperties.class, ErrorProperties.class, I18nProperties.class, CheckoutProperties.class})
 public class WebConfig implements WebMvcConfigurer {
 
     private final CorsProperties corsProperties;
@@ -66,6 +69,29 @@ public class WebConfig implements WebMvcConfigurer {
                 .allowedOrigins(allowedOrigins)
                 .allowedMethods("GET", "HEAD", "POST", "PATCH", "DELETE", "OPTIONS")
                 .allowedHeaders(allowedHeaders)
+                .allowCredentials(false)
+                .maxAge(3600);
+        String[] checkoutAllowedHeaders = {HttpHeaders.CONTENT_TYPE, HttpHeaders.ACCEPT, HttpHeaders.ACCEPT_LANGUAGE,
+                CartConstants.CART_ID_HEADER, CheckoutConstants.CHECKOUT_TOKEN_HEADER};
+        String[] orderAllowedHeaders = {HttpHeaders.CONTENT_TYPE, HttpHeaders.ACCEPT, HttpHeaders.ACCEPT_LANGUAGE,
+                OrderConstants.ORDER_TOKEN_HEADER};
+        registry.addMapping(CheckoutConstants.CHECKOUT_CORS_PATH_PATTERN)
+                .allowedOrigins(allowedOrigins)
+                .allowedMethods("GET", "HEAD", "POST", "OPTIONS")
+                .allowedHeaders(checkoutAllowedHeaders)
+                .exposedHeaders(HttpHeaders.LOCATION)
+                .allowCredentials(false)
+                .maxAge(3600);
+        registry.addMapping(OrderConstants.ORDERS_CORS_PATH_PATTERN)
+                .allowedOrigins(allowedOrigins)
+                .allowedMethods("GET", "HEAD", "OPTIONS")
+                .allowedHeaders(orderAllowedHeaders)
+                .allowCredentials(false)
+                .maxAge(3600);
+        registry.addMapping(PaymentConstants.MOCK_PAYMENTS_CORS_PATH_PATTERN)
+                .allowedOrigins(allowedOrigins)
+                .allowedMethods("GET", "HEAD", "POST", "OPTIONS")
+                .allowedHeaders(loginAllowedHeaders)
                 .allowCredentials(false)
                 .maxAge(3600);
         registry.addMapping("/api/**")

@@ -58,6 +58,13 @@ public interface CartMapper {
     @Named("toCartItemImage")
     default ImageResponse toCartItemImage(PricedCartItem pricedCartItem, @Context Locale locale,
             @Context I18nProperties i18nProperties) {
+        return Optional.ofNullable(selectCartItemImage(pricedCartItem))
+                .map(productImage -> toCartItemImageResponse(productImage, locale, i18nProperties))
+                .orElse(null);
+    }
+
+    @Named("selectCartItemImage")
+    default ProductImage selectCartItemImage(PricedCartItem pricedCartItem) {
         List<ProductImage> images = Optional.ofNullable(pricedCartItem.product())
                 .map(Product::images)
                 .orElseGet(List::of)
@@ -71,7 +78,6 @@ public interface CartMapper {
                 .flatMap(colorCode -> images.stream().filter(image -> colorCode.equals(image.color())).findFirst())
                 .or(() -> images.stream().filter(image -> image.color() == null).findFirst())
                 .or(() -> images.stream().findFirst())
-                .map(productImage -> toCartItemImageResponse(productImage, locale, i18nProperties))
                 .orElse(null);
     }
 }

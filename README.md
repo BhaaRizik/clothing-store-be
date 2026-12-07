@@ -9,7 +9,7 @@ The backend has no `.env` files and no default profile. You choose the profile w
 | File | Purpose |
 |---|---|
 | `src/main/resources/application.yaml` | Every property key. Environment-specific keys are bound to environment-variable placeholders with no defaults, for example `spring.mongodb.uri: ${MONGODB_URI}`. Fixed tunables such as the pagination limits also live here. |
-| `src/main/resources/application-local.yaml` | Only the variable values for local development (`MONGODB_URI`, `FRONTEND_ORIGINS`, `JWT_SECRET`). |
+| `src/main/resources/application-local.yaml` | Only the variable values for local development (`MONGODB_URI`, `FRONTEND_ORIGINS`, `JWT_SECRET`, `PAYMENT_PROVIDER`, `PAYMENT_RETURN_BASE_URL`). |
 | `src/main/resources/application-prod.yaml` | Only the variable values for production. Secrets are deliberately empty (`''`); the deployment environment supplies them. |
 | `src/test/resources/application-test.yaml` | Variable values for the test suite, activated with `@ActiveProfiles("test")`. Testcontainers (`@ServiceConnection`) overrides the Mongo connection. |
 
@@ -52,12 +52,22 @@ There is no `spring.profiles.active` in any YAML file. If you start the app with
 | `JWT_CLOCK_SKEW` | `app.security.jwt.clock-skew` | `60s` (default in `application.yaml`) | `60s` (default) | Tolerance for clock differences when checking a token's `exp` and `nbf`. Must not be negative. A token without `exp` is always rejected. |
 | `LOGIN_MAX_FAILED_ATTEMPTS` | `app.security.login.max-failed-attempts` | `5` (default) | `5` (default) | Failed admin logins allowed for one email within `LOGIN_LOCKOUT_WINDOW` before further attempts get `429`. |
 | `LOGIN_LOCKOUT_WINDOW` | `app.security.login.lockout-window` | `15m` (default) | `15m` (default) | Window in which failures are counted, and how long the lockout lasts after the last allowed failure. |
+| `CHECKOUT_PAYMENT_TTL` | `app.checkout.payment-ttl` | `30m` (default in `application.yaml`) | `30m` (default) | How long a started payment can be completed. After it, polling turns a pending payment into `EXPIRED` and the mock provider refuses completion. Must be at least 1 second. |
+| `ORDER_NUMBER_MAX_ATTEMPTS` | `app.checkout.order-number-max-attempts` | `5` (default) | `5` (default) | How many random order numbers are tried when one collides with an existing order. |
+| `CHECKOUT_DELIVERY_ENABLED` | `app.checkout.fulfillment.delivery.enabled` | `true` (default) | `true` (default) | Offer home delivery. At least one fulfillment method must be enabled or startup fails. |
+| `CHECKOUT_DELIVERY_FEE` | `app.checkout.fulfillment.delivery.fee` | `30.00` (default) | `30.00` (default) | Delivery fee in `STORE_CURRENCY`. At least `0.00`, at most 2 decimals. |
+| `CHECKOUT_PICKUP_ENABLED` | `app.checkout.fulfillment.pickup.enabled` | `true` (default) | `true` (default) | Offer store pickup (always free). |
+| `CHECKOUT_PICKUP_INSTRUCTIONS_HE`, `CHECKOUT_PICKUP_INSTRUCTIONS_EN`, `CHECKOUT_PICKUP_INSTRUCTIONS_AR` | `app.checkout.fulfillment.pickup.instructions.{he,en,ar}` | store address text (default) | store address text (default) | Pickup instructions per language, returned in the resolved language with the usual fallback. The defaults name the store: Sarona Market, Aluf Kalman Magen St 3, Tel Aviv-Yafo. |
+| `PAYMENT_PROVIDER` | `app.payment.provider` | `mock` | `mock` (explicit decision for the demo deployment) | Which `PaymentGateway` adapter is active. There is **no default**: a missing value fails startup (`Could not resolve placeholder 'PAYMENT_PROVIDER'`), and a value without a matching adapter fails with `required a bean of type 'PaymentGateway' that could not be found`. Only `mock` exists today. When it is active the app logs a WARN at startup: `Mock payment provider is active: payments are simulated and nothing is charged`. To take real payments, add an adapter (see [Adding a real provider](#adding-a-real-provider)) and set this variable on the deployment, which overrides the profile file. |
+| `PAYMENT_RETURN_BASE_URL` | `app.payment.return-base-url` | `http://localhost:5173` | `''` (must be set in the environment) | Storefront origin the provider sends the browser back to (`<base>/checkout/result/<paymentId>`) and, for the mock, the origin of the simulated provider page (`<base>/checkout/mock-payment/<providerPaymentId>`). Same format rules as `FRONTEND_ORIGINS`, single value. |
+| `PAYMENT_MOCK_WEBHOOK_SECRET` | `app.payment.mock.webhook-secret` | empty (default) | empty (default) | HMAC-SHA256 key of the mock provider's webhook signatures. Must be empty or at least 32 characters; anything shorter fails startup. When empty, a random 32-byte key is generated at every start (logged at INFO without the key), which is enough because the mock signs and verifies in the same process. Set it only to post hand-signed events to the webhook. |
 | `SPRING_PROFILES_ACTIVE` | `spring.profiles.active` | — | `prod` | The profile to use, given at run time only |
 
 With the `prod` profile and no environment variables, startup fails fast:
 
 - An empty `FRONTEND_ORIGINS` fails `CorsProperties` validation (`app.cors.allowedOrigins: must not be empty`).
 - A missing `JWT_SECRET` fails with `Could not resolve placeholder 'JWT_SECRET'`, and one shorter than 32 bytes fails `JwtProperties` validation (`app.security.jwt.secret: must be at least 32 characters long`).
+- An empty `PAYMENT_RETURN_BASE_URL` fails `PaymentProperties` validation (`app.payment.returnBaseUrl: must not be blank`).
 - An empty `MONGODB_URI` fails when the Mongo client is created (`The connection string is invalid. Connection strings must start with either 'mongodb://' or 'mongodb+srv://'`). It never falls back to `localhost`.
 
 ### Pagination limits
@@ -164,7 +174,7 @@ ClothingStoreBeApplication.java   entry point, logs the startup message
 controller/   REST controllers (HTTP only)
 service/      business logic
 repository/   Spring Data repositories and the @Repository custom fragment
-model/        MongoDB documents (Category, Product, ProductVariant, Promotion, Cart, User), the ProductSort option, the priced cart values the cart mapper reads and the in-memory failed-login counter
+model/        MongoDB documents (Category, Product, ProductVariant, Promotion, Cart, User, CheckoutPayment, Order, MockProviderPayment), payment port values (PaymentRequest, PaymentSession, PaymentEvent), the ProductSort option, the priced cart values the cart mapper reads and the in-memory failed-login counter
 dto/          response records, one top-level type per file
 mapper/       MapStruct mappers for every document-to-DTO conversion, money formatting and page envelopes
 exception/    exceptions, error codes and the global ProblemDetail handler
@@ -173,7 +183,7 @@ constants/    fixed literals: messages, patterns, sort parameter names
 validation/   Bean Validation constraints that check request values against configured limits
 ```
 
-Inside `controller`, `service`, `repository`, `model`, `dto`, `mapper` and `exception`, classes are grouped in domain sub-packages: `cart/`, `category/`, `product/`, `promotion/`, `auth/` (admin login), `admin/` (protected admin endpoints), `user/`, plus `common/` for shared types (`PageResponse`, `Money`, `ImageResponse`, `FieldErrorResponse`, `MoneyMapper`, `ErrorCode`, `ResourceNotFoundException`, `ConflictException`, `GlobalExceptionHandler`). Example: `repository/product/ProductRepository`. `config`, `constants` and `validation` stay flat. Tests mirror the same packages.
+Inside `controller`, `service`, `repository`, `model`, `dto`, `mapper` and `exception`, classes are grouped in domain sub-packages: `cart/`, `checkout/`, `payment/`, `order/`, `category/`, `product/`, `promotion/`, `auth/` (admin login), `admin/` (protected admin endpoints), `user/`, plus `common/` for shared types (`PageResponse`, `Money`, `ImageResponse`, `FieldErrorResponse`, `MoneyMapper`, `ErrorCode`, `ResourceNotFoundException`, `ConflictException`, `GlobalExceptionHandler`). Example: `repository/product/ProductRepository`. `config`, `constants` and `validation` stay flat. Tests mirror the same packages.
 
 Conventions: Lombok `@RequiredArgsConstructor` for injection and `@Slf4j` for logging; MapStruct for all mapping; DTOs and documents hold fields only; tunables come from `application.yaml`; no comments in source code.
 
@@ -195,13 +205,20 @@ The storefront and guest-cart endpoints are public and need no authentication. E
 | `POST /api/v1/cart/items` | Adds `{ variantId, quantity }` to the cart. |
 | `PATCH /api/v1/cart/items/{variantId}` | Sets the line quantity to `{ quantity }`. |
 | `DELETE /api/v1/cart/items/{variantId}` | Removes the line. |
+| `GET /api/v1/checkout/options` | Enabled fulfillment methods with fees, the currency and the active payment provider. |
+| `POST /api/v1/checkout/quote` | Prices the cart (`X-Cart-Id`) for `{ fulfillmentMethod }`. |
+| `POST /api/v1/checkout/payments` | Starts a payment for the cart (`X-Cart-Id`). `201`, returns `paymentId`, `accessToken` and `redirectUrl`. |
+| `GET /api/v1/checkout/payments/{paymentId}` | Payment status (`X-Checkout-Token`). |
+| `GET /api/v1/orders/{orderNumber}` | A paid order (`X-Order-Token`). |
+| `POST /api/v1/payments/webhooks` | Provider webhook, verified by the active `PaymentGateway`. |
+| `GET /api/v1/payments/mock/{providerPaymentId}`, `POST .../complete` | Simulated provider page. Only when `PAYMENT_PROVIDER=mock`; otherwise 404. |
 
 All endpoints accept `Accept-Language` and answer with `Vary: Accept-Language`; successful responses also carry `Content-Language` (see [Languages](#languages)).
 
 Money is returned as `{ "amount": "49.90", "currency": "ILS" }`. Errors use RFC 9457 problem details (`application/problem+json`) with `type`, `title`, `status`, `detail` and a stable `code`. The codes are:
 
-- Domain: `CATEGORY_NOT_FOUND`, `PRODUCT_NOT_FOUND`, `CART_NOT_FOUND`, `CART_ITEM_NOT_FOUND`, `VARIANT_UNAVAILABLE`, `INSUFFICIENT_STOCK`, `CART_ITEM_LIMIT_EXCEEDED`, `CART_CONFLICT`.
-- Security: `AUTHENTICATION_REQUIRED` (401), `ACCESS_DENIED` (403), `INVALID_CREDENTIALS` (401), `TOO_MANY_LOGIN_ATTEMPTS` (429).
+- Domain: `CATEGORY_NOT_FOUND`, `PRODUCT_NOT_FOUND`, `CART_NOT_FOUND`, `CART_ITEM_NOT_FOUND`, `VARIANT_UNAVAILABLE`, `INSUFFICIENT_STOCK`, `CART_ITEM_LIMIT_EXCEEDED`, `CART_CONFLICT`, `CART_EMPTY` (409), `CHECKOUT_ITEMS_UNAVAILABLE` (409), `CHECKOUT_TOTAL_CHANGED` (409), `PAYMENT_NOT_FOUND` (404), `PAYMENT_EXPIRED` (409), `ORDER_NOT_FOUND` (404).
+- Security: `AUTHENTICATION_REQUIRED` (401), `ACCESS_DENIED` (403), `INVALID_CREDENTIALS` (401), `TOO_MANY_LOGIN_ATTEMPTS` (429), `INVALID_PAYMENT_SIGNATURE` (401, webhook signature check failed).
 - Request and framework: `VALIDATION_ERROR` (also returned, with an empty `errors` list, when Spring Security's request firewall rejects a URL, for example a path containing an encoded `.`, `%`, line feed or carriage return), `ROUTE_NOT_FOUND` (404), `METHOD_NOT_ALLOWED` (405), `NOT_ACCEPTABLE` (406), `UNSUPPORTED_MEDIA_TYPE` (415).
 - Server: `INTERNAL_ERROR` (500) and `SERVICE_UNAVAILABLE` (503 when MongoDB is unreachable).
 
@@ -342,6 +359,107 @@ Index: `ttl_carts_updated_at` on `{ updatedAt: 1 }` with `expireAfterSeconds` fr
 
 CORS: `/api/v1/cart/**` allows `GET`, `HEAD`, `POST`, `PATCH`, `DELETE` and `OPTIONS`; the rest of `/api/**` stays read-only (`GET`, `HEAD`, `OPTIONS`). Both allow only the `Content-Type`, `Accept`, `Accept-Language` and `X-Cart-Id` request headers, the configured origins, and no credentials. `/api/v1/auth/**` (`POST`, `OPTIONS`) allows `Content-Type`, `Accept` and `Accept-Language`; the login request never carries a token. `/api/v1/admin/**` (`GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`) allows `Content-Type`, `Accept`, `Accept-Language` and `Authorization`. Both accept the configured origins only and no credentials. `Authorization` is allowed **only** on `/api/v1/admin/**`, so the frontend must attach the token only to admin requests; otherwise the browser blocks the public or login request after the preflight.
 
+## Checkout and payment
+
+Guest checkout turns a cart into a paid order. The browser never sends card data to this API: it is redirected to the payment provider, and the order is created only after the backend has a trusted confirmation (a verified webhook plus a server-to-server check of the status, amount and currency).
+
+### Flow
+
+1. `GET /api/v1/checkout/options` lists the enabled methods: `[{ method: "DELIVERY" | "PICKUP", fee: Money, instructions: string | null }]`, plus `currency` and `paymentProvider`. Delivery costs `CHECKOUT_DELIVERY_FEE`; pickup is free and carries the localized pickup instructions.
+2. `POST /api/v1/checkout/quote` with `X-Cart-Id` and `{ "fulfillmentMethod": "DELIVERY" }` returns `{ items, subtotal, deliveryFee, total, canPay }`. Prices and stock are the current catalog values, computed exactly like the cart. Each item has the same fields and types as a cart line: `variantId`, `productId`, `productSlug`, `productName`, `image { url, alt }`, `size`, `color { code, name, hexCode }`, `quantity`, `unitPrice`, `originalPrice`, `lineTotal`, `status` (`AVAILABLE`, `INSUFFICIENT_STOCK`, `UNAVAILABLE`) and `priceChanged`. `total = subtotal + deliveryFee`; `canPay` is `true` only when every line is `AVAILABLE`.
+3. `POST /api/v1/checkout/payments` with `X-Cart-Id` and
+   ```json
+   { "contact": { "fullName": "Dana Levi", "email": "dana@example.com", "phone": "+972 50-123-4567" },
+     "fulfillmentMethod": "DELIVERY",
+     "address": { "city": "Haifa", "street": "Herzl", "houseNumber": "12", "apartment": "4", "postalCode": "3303112", "notes": "Ring twice" },
+     "expectedTotal": { "amount": "109.80", "currency": "ILS" } }
+   ```
+   re-prices the cart, re-checks stock, compares `expectedTotal` with the server total, stores a `checkout_payments` document with snapshots of the contact, fulfillment and items, and asks the provider for a payment. Response `201` with `Location: /api/v1/checkout/payments/{paymentId}`:
+   `{ paymentId, accessToken, status: "PENDING", redirectUrl, expiresAt }`. The frontend keeps `accessToken` (for example in `sessionStorage`) and sends the browser to `redirectUrl`.
+4. The provider returns the browser to `{PAYMENT_RETURN_BASE_URL}/checkout/result/{paymentId}`. That redirect proves nothing; the result page polls `GET /api/v1/checkout/payments/{paymentId}` with `X-Checkout-Token: <accessToken>` and gets `{ status, orderNumber, orderAccessToken }`. `status` is `PENDING`, `SUCCEEDED`, `FAILED`, `CANCELLED`, `EXPIRED` or `REFUNDED`. `orderNumber` and `orderAccessToken` are set only when `SUCCEEDED`.
+5. `GET /api/v1/orders/{orderNumber}` with `X-Order-Token: <orderAccessToken>` returns `{ orderNumber, createdAt, items, subtotal, deliveryFee, total, fulfillment: { method, address | null, pickupInstructions | null }, contactName, paymentStatus: "PAID" }`. Order items have the cart-line fields without `status`, `priceChanged` and `originalPrice`. Names, image alt texts, color names and pickup instructions come from the snapshot taken at payment start and are localized with `Accept-Language`.
+
+All checkout, payment and order responses carry `Cache-Control: no-store`.
+
+### Validation and errors
+
+| Status | `code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | Missing `X-Cart-Id`, `X-Checkout-Token` or `X-Order-Token`; malformed body; `fulfillmentMethod` missing, unknown or disabled (`must be one of: DELIVERY, PICKUP` listing the enabled ones); `contact.fullName` blank or not 2..100 characters; `contact.email` blank, malformed or over 254 characters; `contact.phone` not matching `^\+?[0-9 ()-]{7,20}$`; `address` missing for `DELIVERY` (`field: "address"`); `address.city` (≤100), `address.street` (≤150), `address.houseNumber` (≤20) blank or too long; `address.apartment` over 20; `address.postalCode` not `^[0-9A-Za-z -]{3,10}$`; `address.notes` over 500; `expectedTotal.amount` not a decimal with exactly 2 fraction digits or `expectedTotal.currency` not 3 capital letters. Every invalid field is listed in `errors`. An address sent with `PICKUP` must still be well-formed but is not stored. |
+| 404 | `CART_NOT_FOUND` | Unknown, expired or malformed cart id |
+| 404 | `PAYMENT_NOT_FOUND` | Unknown or malformed payment id, or a wrong `X-Checkout-Token` (the same response for all) |
+| 404 | `ORDER_NOT_FOUND` | Unknown order number or a wrong `X-Order-Token` |
+| 409 | `CART_EMPTY` | The cart has no lines |
+| 409 | `CHECKOUT_ITEMS_UNAVAILABLE` | A line is not `AVAILABLE`; the problem has `items: [{ variantId, status }]` |
+| 409 | `CHECKOUT_TOTAL_CHANGED` | `expectedTotal` differs from the server total (amount or currency); the problem has `total: Money`. Show the new total and let the customer confirm again. |
+| 409 | `PAYMENT_EXPIRED` | Mock provider only: completing a payment after `expiresAt` |
+| 401 | `INVALID_PAYMENT_SIGNATURE` | Webhook with a missing or wrong signature, or a signed body that is not a valid event |
+
+### Confirmation, stock and idempotency
+
+`PaymentConfirmationService` applies every provider outcome, whether it arrives as a webhook or is discovered while polling:
+
+- The `checkout_payments` document is claimed atomically (`findAndModify` on `status: PENDING`): `PENDING → CONFIRMING` for success, `PENDING → FAILED` or `PENDING → CANCELLED` otherwise. If it is no longer `PENDING`, the event is a duplicate and is acknowledged with `200` and no effect. Events for unknown provider payments are logged and acknowledged.
+- For success the provider payment is read again server to server (`PaymentGateway.fetchPaymentDetails`). It is confirmed only when the provider status is `SUCCEEDED` **and** the provider amount equals the checkout `total` (numerically, so `120` equals `120.00`) **and** the currency is the same. Otherwise no order is created, the payment goes back to `PENDING` and a WARN with the ids is logged.
+- A `SUCCEEDED` outcome for a payment that is already `EXPIRED`, `FAILED` or `CANCELLED` (a late success) is checked with the provider; if the provider confirms it, the payment is refunded and moved to `REFUNDED` with a conditional update. No order is created. The refund is requested before the status change so that a failed refund leaves the status unchanged and the next webhook delivery retries it.
+- Stock is then decremented per line with a conditional update (`stockQuantity >= quantity` and `active: true`, `$inc: -quantity`). If any line cannot be decremented, the lines already decremented are restored, the payment is refunded through the provider and marked `REFUNDED`, and no order is created. If the refund call itself fails, the payment goes back to `PENDING` (not left in `CONFIRMING`) and the error is propagated, so the provider's webhook retry or the next status poll runs the confirmation again; if stock was replenished in between, that retry creates the order instead.
+- If creating the order fails, the reserved stock is released, the payment goes back to `PENDING`, an ERROR with the ids is logged and the error is propagated. If recording the success fails after the order exists, the payment also goes back to `PENDING` (stock stays reserved); the retry finds the existing order and completes the payment, but then without an `orderAccessToken` (see limitations).
+- Errors propagated this way make `POST /api/v1/payments/webhooks` answer `500 INTERNAL_ERROR`, so the provider retries the delivery. A poll that hits such an error also answers `500`; polling again retries.
+- Otherwise an `orders` document is inserted. Its unique index on `checkoutPaymentId` guarantees one order per payment. The payment becomes `SUCCEEDED` with `orderId`, `orderNumber` and `orderAccessToken`, and the cart is deleted.
+- Failed and cancelled payments leave the cart and stock untouched, so the customer can try again.
+- `GET /checkout/payments/{id}` on a `PENDING` payment first asks the provider for its status and applies a final one through the same service, which covers a missed webhook. Only if the payment is still `PENDING` afterwards and past `expiresAt` is it marked `EXPIRED`. So a payment that succeeded at the provider just before expiry becomes an order, not `EXPIRED`. `CONFIRMING` is reported as `PENDING`.
+- The webhook body is read as raw bytes; the signature is computed over exactly those bytes and the event is parsed from the same bytes.
+
+Order numbers look like `CS-20261204-K7M2QX`: the UTC date plus 6 random characters from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (no `0`, `O`, `1`, `I`). A collision is retried up to `ORDER_NUMBER_MAX_ATTEMPTS` times.
+
+Known limitations:
+
+- MongoDB multi-document transactions are not used (local MongoDB is a standalone server). If the process stops between the claim and the end of confirmation, the payment stays `CONFIRMING` and needs manual follow-up.
+- There is no scheduled reconciler. A payment left in `CONFIRMING` by a crash, or `PENDING` after a failed confirmation, is only retried when the provider redelivers the webhook or the customer polls again.
+- A payment whose provider amount does not match stays `PENDING` until it expires; it is neither confirmed nor refunded automatically.
+- Webhook timestamps are not checked against a tolerance window and event ids are not deduplicated beyond the status claim.
+- Amounts in order responses use the current `STORE_CURRENCY`; the currency stored on the order is not used for formatting.
+
+### Access tokens
+
+`accessToken` (checkout) and `orderAccessToken` (order) are 32 random bytes from `SecureRandom`, base64url-encoded without padding. Only their SHA-256 hashes are stored (`checkout_payments.accessTokenHash`, `orders.accessTokenHash`) and compared in constant time. Exception: the plain `orderAccessToken` is also kept on the `checkout_payments` document so that every later poll can return it to the guest who already holds the checkout token. It has the same sensitivity as that checkout token. Tokens are never logged.
+
+### Payment provider port
+
+Checkout and order code depend only on `service/payment/PaymentGateway`:
+
+```java
+String providerName();
+PaymentSession createPayment(PaymentRequest request);              // checkoutPaymentId, amount, currency, returnUrl, expiresAt -> providerPaymentId, redirectUrl
+PaymentEvent verifyWebhook(byte[] rawPayload, Map<String, String> headers);   // throws InvalidPaymentSignatureException
+Optional<ProviderPaymentDetails> fetchPaymentDetails(String providerPaymentId); // { status, amount, currency }; empty when unknown
+void refundPayment(String providerPaymentId);
+```
+
+`PaymentEvent` is `{ eventId, providerPaymentId, outcome: SUCCEEDED | FAILED | CANCELLED, occurredAt }`. `ProviderPaymentDetails.status` is `PENDING`, `SUCCEEDED`, `FAILED`, `CANCELLED` or `REFUNDED`. Exactly one adapter is active, chosen by `PAYMENT_PROVIDER`.
+
+**Mock provider** (`MockPaymentGateway`, active when `PAYMENT_PROVIDER=mock`): keeps its own state in `mock_provider_payments` (`_id` = `mock_<32 hex>`, `checkoutPaymentId`, `amount`, `currency`, `status`, `returnUrl`, `expiresAt`, timestamps). `redirectUrl` is `{PAYMENT_RETURN_BASE_URL}/checkout/mock-payment/{providerPaymentId}`, a storefront page that shows the amount from `GET /api/v1/payments/mock/{providerPaymentId}` and offers Pay, Fail and Cancel buttons that call `POST /api/v1/payments/mock/{providerPaymentId}/complete` with `{ "outcome": "SUCCEEDED" | "FAILED" | "CANCELLED" }`. Completion updates the mock state, builds the JSON event, signs it with HMAC-SHA256 over the raw body (lowercase hex in `X-Mock-Signature`) and hands it in-process to the same `PaymentWebhookService` that `POST /api/v1/payments/webhooks` uses. It returns `{ returnUrl }` (`{PAYMENT_RETURN_BASE_URL}/checkout/result/{paymentId}`). Completing again returns the same `returnUrl` without a second effect. The mock controller and services exist only when the mock provider is active; with any other provider these URLs return 404.
+
+### Adding a real provider
+
+1. Implement `PaymentGateway` in a new `service/payment/<Name>PaymentGateway` annotated `@Service` and `@ConditionalOnProperty(name = "app.payment.provider", havingValue = "<name>")`. `providerName()` returns `<name>`.
+2. `createPayment` creates the provider's hosted payment (amount, currency, `returnUrl` as the success/cancel URL, `checkoutPaymentId` as the merchant reference, `expiresAt` as the session expiry) and returns the provider payment id and hosted page URL.
+3. `verifyWebhook` checks the provider signature over the raw body bytes and headers exactly as the provider documents it (never over re-serialized JSON) and maps the event to `PaymentEvent`; throw `InvalidPaymentSignatureException` on any failure. `fetchPaymentDetails` calls the provider API and must return the **captured amount and currency** as the provider reports them, because confirmation compares them with the checkout total; return empty for an unknown payment. `refundPayment` must be idempotent (for example, pass `providerPaymentId` as the provider's idempotency key), because a refund can be retried after a failure or by concurrent deliveries.
+4. Add the provider's keys under `app.payment.<name>` in `application.yaml`, bound to environment variables (for example `${PAYMENT_<NAME>_SECRET_KEY}` and `${PAYMENT_<NAME>_WEBHOOK_SECRET}`), with a `@ConfigurationProperties` record. Never put the values in YAML; set them on the deployment.
+5. Register `https://<api-host>/api/v1/payments/webhooks` as the webhook URL at the provider, make sure the provider retries deliveries that get a `5xx`, and set `PAYMENT_PROVIDER=<name>` in the environment (it overrides the `mock` value in the profile files).
+
+No checkout, order or controller code changes.
+
+### Collections
+
+- `checkout_payments`: `_id` (UUID string), `cartId`, `status` (`PENDING`, `CONFIRMING`, `SUCCEEDED`, `FAILED`, `CANCELLED`, `EXPIRED`, `REFUNDED`), `provider`, `providerPaymentId` (unique index `uk_checkout_payments_provider_payment_id`), `redirectUrl`, `accessTokenHash`, `contact`, `fulfillment { method, address, fee, pickupInstructions }`, `items[] { productId, variantId, sku, productName{lang}, productSlug, image, size, color, quantity, unitPrice, lineTotal }`, `subtotal`, `deliveryFee`, `total` (Decimal128), `currency`, `expiresAt`, `orderId`, `orderNumber`, `orderAccessToken`, `createdAt`, `updatedAt`, `version`.
+- `orders`: `_id`, `orderNumber` (unique `uk_orders_order_number`), `checkoutPaymentId` (unique `uk_orders_checkout_payment_id`), `contact`, `fulfillment`, `items`, `subtotal`, `discountTotal` (`0.00`), `deliveryFee`, `total`, `currency`, `paymentStatus` (`PAID`), `fulfillmentStatus` (`NEW`), `provider`, `providerPaymentId`, `accessTokenHash`, `createdAt`, `updatedAt`, `version`.
+- `mock_provider_payments`: see the mock provider above.
+
+No card number, CVV or expiry is stored or accepted anywhere.
+
+CORS: `/api/v1/checkout/**` allows `GET`, `HEAD`, `POST`, `OPTIONS` with `Content-Type`, `Accept`, `Accept-Language`, `X-Cart-Id` and `X-Checkout-Token`, and exposes `Location`; `/api/v1/orders/**` allows `GET`, `HEAD`, `OPTIONS` with `X-Order-Token`; `/api/v1/payments/mock/**` allows `GET`, `HEAD`, `POST`, `OPTIONS`. The webhook is called server to server and needs no CORS. All of these endpoints are public in Spring Security (no bearer token is read outside `/api/v1/admin/**`), and CSRF protection is disabled for the stateless API.
+
 ## Admin authorization
 
 Roles: `ADMIN` and `CUSTOMER` (stored on the user). Guests are not a role: they send no token and can use only the storefront and guest-cart endpoints.
@@ -434,7 +552,9 @@ Set these environment variables on the Render service:
 - `FRONTEND_ORIGINS`: the deployed frontend origin(s)
 - `STORE_CURRENCY`: optional, since `application-prod.yaml` already sets `ILS`
 - `JWT_SECRET`: required, at least 32 bytes, for example the output of `openssl rand -base64 48`. It is not in `application-prod.yaml`; without it the app does not start.
+- `PAYMENT_PROVIDER`: set to `mock` in `application-prod.yaml` by explicit decision (simulated payments, nothing is charged); override it here when a real provider is added.
+- `PAYMENT_RETURN_BASE_URL`: required, the deployed frontend origin (for example `https://clothing-store-fe.onrender.com`); without it the app does not start.
 
-`I18N_SUPPORTED_LANGUAGES` and `I18N_FALLBACK_LANGUAGE` are optional (defaults `he,en,ar` and `en`), as are `JWT_ISSUER`, `ADMIN_TOKEN_TTL`, `LOGIN_MAX_FAILED_ATTEMPTS` and `LOGIN_LOCKOUT_WINDOW`. Create the first administrator by hand (see [Creating the production admin](#creating-the-production-admin)). Before deploying the localized catalog, the Atlas data must be converted to the `{ en, he, ar }` format and every variant color must get a `code`; otherwise catalog and cart endpoints fail on the old documents.
+`I18N_SUPPORTED_LANGUAGES` and `I18N_FALLBACK_LANGUAGE` are optional (defaults `he,en,ar` and `en`), as are `JWT_ISSUER`, `ADMIN_TOKEN_TTL`, `LOGIN_MAX_FAILED_ATTEMPTS`, `LOGIN_LOCKOUT_WINDOW` and the checkout variables. `application-prod.yaml` sets `PAYMENT_PROVIDER: mock` on purpose: the deployed demo takes no real payments. Set `PAYMENT_PROVIDER` on Render to switch once a real adapter exists. Create the first administrator by hand (see [Creating the production admin](#creating-the-production-admin)). Before deploying the localized catalog, the Atlas data must be converted to the `{ en, he, ar }` format and every variant color must get a `code`; otherwise catalog and cart endpoints fail on the old documents.
 
 `PORT` is provided by Render. The OS environment overrides the empty values in `application-prod.yaml`.

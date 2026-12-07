@@ -25,4 +25,6 @@ public final class SecurityConstants {
     public static final String ADMIN_LOGIN_PATH = "/admin/login";
     public static final String RETRY_AFTER_SECONDS_PROPERTY = "retryAfterSeconds";
     public static final String DUMMY_PASSWORD_HASH = "$2y$12$kSN97PHX87k0.oPyNUu.ZOJd8x42cRaMHYSXcvFmxuNkFFRepU9P6";
+    public static final int GUEST_ACCESS_TOKEN_BYTES = 32;
+    public static final String GUEST_ACCESS_TOKEN_HASH_ALGORITHM = "SHA-256";
 }

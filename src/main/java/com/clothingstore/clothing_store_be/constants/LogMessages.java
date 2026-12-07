@@ -19,4 +19,30 @@ public final class LogMessages {
     public static final String DATA_STORE_UNAVAILABLE = "Data store unavailable while processing request: {} caused by {}";
     public static final String ERROR_FALLBACK_SERVER_ERROR = "Server error forwarded to the error fallback endpoint";
     public static final String CONTAINER_ERROR_REPORT_FAILED = "Could not write the container error response: {}";
+    public static final String CHECKOUT_PAYMENT_STARTED = "Checkout payment {} started with provider {} as {}";
+    public static final String CHECKOUT_PAYMENT_EXPIRED = "Checkout payment {} expired";
+    public static final String CHECKOUT_PAYMENT_TRANSITIONED = "Checkout payment {} moved from {} to {}";
+    public static final String CHECKOUT_PAYMENT_SUCCEEDED = "Checkout payment {} succeeded with order {}";
+    public static final String CHECKOUT_PAYMENT_REFUNDED = "Checkout payment {} refunded because stock for variant {} ran out";
+    public static final String CHECKOUT_PAYMENT_NOT_CONFIRMED_BY_PROVIDER =
+            "Checkout payment {} was reported succeeded but the provider status is {}; left pending";
+    public static final String DUPLICATE_PAYMENT_OUTCOME_IGNORED = "Outcome {} for checkout payment {} ignored; status is {}";
+    public static final String UNKNOWN_PROVIDER_PAYMENT_IGNORED = "Payment outcome for unknown provider payment {} ignored";
+    public static final String EXISTING_ORDER_REUSED = "Checkout payment {} already has order {}; reusing it";
+    public static final String PAYMENT_WEBHOOK_RECEIVED = "Verified payment event {} for provider payment {} with outcome {}";
+    public static final String PAYMENT_WEBHOOK_REJECTED = "Payment webhook rejected: signature verification failed";
+    public static final String ORDER_CREATED = "Order {} created for checkout payment {}";
+    public static final String ORDER_NUMBER_COLLISION = "Order number collision on attempt {}; retrying";
+    public static final String MOCK_PAYMENT_PER_BOOT_KEY =
+            "No mock payment webhook secret configured; using a random per-boot signing key";
+    public static final String MOCK_PAYMENTS_ACTIVE =
+            "Mock payment provider is active: payments are simulated and nothing is charged";
+    public static final String CHECKOUT_PAYMENT_AMOUNT_MISMATCH =
+            "Checkout payment {} was not confirmed: provider payment {} amount or currency differs from the checkout total";
+    public static final String LATE_SUCCESS_REFUNDED =
+            "Checkout payment {} was already {} when provider payment {} succeeded; refunded";
+    public static final String PAYMENT_CONFIRMATION_STEP_FAILED =
+            "Payment confirmation step {} failed for checkout payment {}; completed steps undone and payment returned to pending";
+    public static final String UNKNOWN_PROVIDER_STATUS = "UNKNOWN";
+    public static final String MOCK_PAYMENT_COMPLETED = "Mock provider payment {} completed with outcome {}";
 }

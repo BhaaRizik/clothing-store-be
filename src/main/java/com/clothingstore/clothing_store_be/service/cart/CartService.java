@@ -69,6 +69,10 @@ public class CartService {
         return toCartResponse(requireCart(cartId), locale);
     }
 
+    public PricedCart findPricedCart(String cartId) {
+        return priceCart(requireCart(cartId));
+    }
+
     public CartResponse addCartItem(String cartId, AddCartItemRequest request, Locale locale) {
         Cart cart = requireCart(cartId);
         ProductVariant variant = requireAvailableVariant(request.variantId());
@@ -154,6 +158,10 @@ public class CartService {
     }
 
     private CartResponse toCartResponse(Cart cart, Locale locale) {
+        return cartMapper.toCartResponse(priceCart(cart), storeProperties, locale, i18nProperties);
+    }
+
+    private PricedCart priceCart(Cart cart) {
         List<CartItem> items = CartServiceUtils.cartItemsOf(cart).stream()
                 .sorted(Comparator.comparing(CartItem::addedAt, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
@@ -169,9 +177,7 @@ public class CartService {
                 .map(PricedCartItem::lineTotal)
                 .filter(Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        return cartMapper.toCartResponse(
-                new PricedCart(cart.id(), pricedItems, itemCount, subtotal, cartProperties.maxItemQuantity()),
-                storeProperties, locale, i18nProperties);
+        return new PricedCart(cart.id(), pricedItems, itemCount, subtotal, cartProperties.maxItemQuantity());
     }
 
     private Map<String, Product> findProductsById(List<CartItem> items) {

@@ -36,4 +36,16 @@ public final class ErrorMessages {
     public static final String MALFORMED_REQUEST_BODY_MESSAGE = "request body is missing or malformed";
     public static final String MISSING_PRODUCT_CATEGORY_FORMAT =
             "Data integrity error: product %s references a missing category";
+    public static final String CART_EMPTY_DETAIL = "The cart is empty.";
+    public static final String CHECKOUT_ITEMS_UNAVAILABLE_DETAIL =
+            "Some cart items are no longer available in the requested quantity.";
+    public static final String CHECKOUT_TOTAL_CHANGED_DETAIL = "The order total has changed. Please review the new total.";
+    public static final String PAYMENT_NOT_FOUND_DETAIL = "Payment not found.";
+    public static final String PAYMENT_EXPIRED_DETAIL = "The payment session has expired.";
+    public static final String ORDER_NOT_FOUND_DETAIL = "Order not found.";
+    public static final String INVALID_PAYMENT_SIGNATURE_TITLE = "Invalid payment signature";
+    public static final String INVALID_PAYMENT_SIGNATURE_DETAIL = "The payment notification could not be verified.";
+    public static final String ORDER_NUMBER_GENERATION_FAILED = "Could not generate a unique order number";
+    public static final String HASH_ALGORITHM_UNAVAILABLE = "The access token hash algorithm is unavailable";
+    public static final String WEBHOOK_SIGNING_UNAVAILABLE = "The webhook signing algorithm is unavailable";
 }

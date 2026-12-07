@@ -1,3 +1,5 @@
 MONGODB_URI: mongodb://localhost:27017/clothing_store
 FRONTEND_ORIGINS: http://localhost:5173
 JWT_SECRET: local-dev-only-jwt-secret-not-for-production-use
+PAYMENT_RETURN_BASE_URL: http://localhost:5173
+PAYMENT_PROVIDER: mock

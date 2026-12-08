@@ -6,6 +6,7 @@ import com.clothingstore.clothing_store_be.exception.auth.ProblemJsonAuthenticat
 import com.clothingstore.clothing_store_be.exception.common.ProblemJsonRequestRejectedHandler;
 import com.clothingstore.clothing_store_be.exception.common.ProblemDetailFactory;
 import com.clothingstore.clothing_store_be.exception.common.ProblemJsonResponseWriter;
+import com.clothingstore.clothing_store_be.service.auth.ActiveAdminAuthenticationService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
@@ -19,8 +20,6 @@ import org.springframework.security.config.annotation.web.configurers.HeadersCon
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
-import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.web.SecurityFilterChain;
@@ -43,7 +42,8 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http,
             ProblemJsonAuthenticationEntryPoint authenticationEntryPoint,
-            ProblemJsonAccessDeniedHandler accessDeniedHandler) {
+            ProblemJsonAccessDeniedHandler accessDeniedHandler,
+            ActiveAdminAuthenticationService activeAdminAuthenticationService) {
         RequestMatcher adminRequests = PathPatternRequestMatcher.withDefaults()
                 .matcher(SecurityConstants.ADMIN_PATH_PATTERN);
         RequestMatcher authRequests = PathPatternRequestMatcher.withDefaults()
@@ -64,7 +64,7 @@ public class SecurityConfig {
                         .anyRequest().permitAll())
                 .oauth2ResourceServer(resourceServer -> resourceServer
                         .bearerTokenResolver(adminOnlyBearerTokenResolver(adminRequests))
-                        .jwt(jwt -> jwt.jwtAuthenticationConverter(rolesClaimAuthenticationConverter()))
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(activeAdminAuthenticationService::authenticateActiveAdmin))
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler))
                 .exceptionHandling(exceptions -> exceptions
@@ -106,14 +106,5 @@ public class SecurityConfig {
     private static BearerTokenResolver adminOnlyBearerTokenResolver(RequestMatcher adminRequests) {
         DefaultBearerTokenResolver headerBearerTokenResolver = new DefaultBearerTokenResolver();
         return request -> adminRequests.matches(request) ? headerBearerTokenResolver.resolve(request) : null;
-    }
-
-    private static JwtAuthenticationConverter rolesClaimAuthenticationConverter() {
-        JwtGrantedAuthoritiesConverter authoritiesConverter = new JwtGrantedAuthoritiesConverter();
-        authoritiesConverter.setAuthoritiesClaimName(SecurityConstants.ROLES_CLAIM);
-        authoritiesConverter.setAuthorityPrefix(SecurityConstants.ROLE_AUTHORITY_PREFIX);
-        JwtAuthenticationConverter authenticationConverter = new JwtAuthenticationConverter();
-        authenticationConverter.setJwtGrantedAuthoritiesConverter(authoritiesConverter);
-        return authenticationConverter;
     }
 }

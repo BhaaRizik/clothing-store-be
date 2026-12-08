@@ -3,6 +3,7 @@ package com.clothingstore.clothing_store_be.controller.admin;
 import com.clothingstore.clothing_store_be.config.SecurityConfig;
 import com.clothingstore.clothing_store_be.dto.admin.AdminProfileResponse;
 import com.clothingstore.clothing_store_be.service.admin.AdminAccountService;
+import com.clothingstore.clothing_store_be.service.auth.ActiveAdminAuthenticationService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,6 +53,9 @@ class AdminAccountControllerMethodSecurityTest {
 
     @MockitoBean
     private AdminAccountService adminAccountService;
+
+    @MockitoBean
+    private ActiveAdminAuthenticationService activeAdminAuthenticationService;
 
     private static Jwt accessToken(String role) {
         return Jwt.withTokenValue("header.payload.signature").header("alg", "HS256").subject(USER_ID)

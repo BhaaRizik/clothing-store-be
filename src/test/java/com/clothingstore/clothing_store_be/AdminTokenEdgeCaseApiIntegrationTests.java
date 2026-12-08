@@ -147,11 +147,17 @@ class AdminTokenEdgeCaseApiIntegrationTests {
     }
 
     @Test
-    void roleNamesAreCaseSensitiveAndNotDoublePrefixed() {
+    void rolesClaimNeverGrantsAdminAccessBecauseTheRoleComesFromTheDatabase() {
         User admin = activeAdmin();
+        User customer = fixtures.saveUser(fixtures.uniqueEmail(), UserRole.CUSTOMER, true);
 
-        for (List<String> roles : List.of(List.of("admin"), List.of("ROLE_ADMIN"), List.of("Admin"))) {
-            assertProblem(fixtures.getMeWithToken(fixtures.validToken(admin.id(), roles)), 403, "ACCESS_DENIED");
+        for (List<String> roles : List.of(List.of(ADMIN_ROLE), List.of("admin"), List.of("ROLE_ADMIN"), List.of("Admin"))) {
+            assertProblem(fixtures.getMeWithToken(fixtures.validToken(customer.id(), roles)), 401,
+                    "AUTHENTICATION_REQUIRED");
+        }
+        for (List<String> roles : List.of(List.of(CUSTOMER_ROLE), List.of("admin"), List.<String>of())) {
+            assertThat(fixtures.getMeWithToken(fixtures.validToken(admin.id(), roles)).status()).as("%s", roles)
+                    .isEqualTo(200);
         }
     }
 
@@ -192,7 +198,7 @@ class AdminTokenEdgeCaseApiIntegrationTests {
 
         for (String method : List.of("HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE")) {
             CartApiTestResponse response = fixtures.send(method, ME_PATH, null, null, AUTHORIZATION, BEARER + token);
-            assertThat(response.status()).as(method).isIn(403, 405);
+            assertThat(response.status()).as(method).isEqualTo(401);
             assertThat(response.body()).as(method).doesNotContain("\"role\"");
         }
     }

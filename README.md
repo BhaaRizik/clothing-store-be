@@ -82,6 +82,8 @@ These limits are configured in `application.yaml` under `app.catalog.pagination`
 
 Values above a maximum return `400 VALIDATION_ERROR` with, for example, `errors: [{ "field": "page", "message": "must be less than or equal to 10000" }]`.
 
+The admin order list has its own limits under `app.admin.orders.pagination`, bound to `AdminOrderPaginationProperties`: `max-page` `10000`, `max-page-size` `100`, `default-page-size` `20`. All values must be positive or startup fails.
+
 ### Cart limits
 
 `app.cart` in `application.yaml` is bound to `CartProperties`. Both keys have defaults (`10` and `30d`), so profile files do not need to set them. At startup the backend creates the TTL index `ttl_carts_updated_at` on `carts.updatedAt` with the configured expiry; when `CART_INACTIVE_EXPIRY` changes, the existing index is updated in place (`collMod`) on the next start. The deletion itself is done by MongoDB's TTL monitor inside the database server (Atlas included), not by the backend: once the index exists, expired carts are removed even while the app is stopped, so no scheduled job is needed. The monitor runs about once a minute, so expired carts can live slightly longer than the expiry. The index appears on a database the first time the backend starts against it.
@@ -195,6 +197,9 @@ The storefront and guest-cart endpoints are public and need no authentication. E
 |---|---|
 | `POST /api/v1/auth/admin/login` | Public. Signs an administrator in and returns an access token. |
 | `GET /api/v1/admin/me` | Admin only. The signed-in administrator `{ id, email, role }`. |
+| `GET /api/v1/admin/orders?page=0&size=20&sort=newest&fulfillmentStatus=&fulfillmentMethod=&orderNumber=&createdFrom=&createdTo=` | Admin only. Paginated order summaries. See [Admin order management](#admin-order-management). |
+| `GET /api/v1/admin/orders/{orderNumber}` | Admin only. Order details with contact, items, totals, payment reference and `allowedNextStatuses`. |
+| `PATCH /api/v1/admin/orders/{orderNumber}/fulfillment-status` | Admin only. Moves the order to the next fulfillment status `{ status, version }`. |
 | `GET /api/v1/categories` | Active categories, sorted by `displayOrder` and then the stored `name` object (English first) |
 | `GET /api/v1/categories/{slug}` | One active category. Returns 404 `CATEGORY_NOT_FOUND` if missing or inactive, and 400 `VALIDATION_ERROR` (field `slug`) if the slug is malformed. |
 | `GET /api/v1/products?category=&featured=&page=0&size=20&sort=newest` | Paginated active product cards. `page` is 0..`max-page` (10000) and `size` is 1..`max-page-size` (50), with `size` defaulting to `default-page-size` (20). `sort` is one of `newest`, `name`, `price_asc`, `price_desc`; `name` sorts by the name in the resolved language (`name.<lang>`), then by the English name for products without that translation, then by id. MongoDB's default binary string order is used, and products without a translation in the resolved language sort first. A malformed `category` returns 400 `VALIDATION_ERROR` (field `category`) and an unknown or inactive one returns 404 `CATEGORY_NOT_FOUND`. |
@@ -453,7 +458,7 @@ No checkout, order or controller code changes.
 ### Collections
 
 - `checkout_payments`: `_id` (UUID string), `cartId`, `status` (`PENDING`, `CONFIRMING`, `SUCCEEDED`, `FAILED`, `CANCELLED`, `EXPIRED`, `REFUNDED`), `provider`, `providerPaymentId` (unique index `uk_checkout_payments_provider_payment_id`), `redirectUrl`, `accessTokenHash`, `contact`, `fulfillment { method, address, fee, pickupInstructions }`, `items[] { productId, variantId, sku, productName{lang}, productSlug, image, size, color, quantity, unitPrice, lineTotal }`, `subtotal`, `deliveryFee`, `total` (Decimal128), `currency`, `expiresAt`, `orderId`, `orderNumber`, `orderAccessToken`, `createdAt`, `updatedAt`, `version`.
-- `orders`: `_id`, `orderNumber` (unique `uk_orders_order_number`), `checkoutPaymentId` (unique `uk_orders_checkout_payment_id`), `contact`, `fulfillment`, `items`, `subtotal`, `discountTotal` (`0.00`), `deliveryFee`, `total`, `currency`, `paymentStatus` (`PAID`), `fulfillmentStatus` (`NEW`), `provider`, `providerPaymentId`, `accessTokenHash`, `createdAt`, `updatedAt`, `version`.
+- `orders`: `_id`, `orderNumber` (unique `uk_orders_order_number`), `checkoutPaymentId` (unique `uk_orders_checkout_payment_id`), `contact`, `fulfillment`, `items`, `subtotal`, `discountTotal` (`0.00`), `deliveryFee`, `total`, `currency`, `paymentStatus` (`PAID`), `fulfillmentStatus` (`NEW`, `PROCESSING`, `SHIPPED`, `DELIVERED`, `READY_FOR_PICKUP`, `PICKED_UP`; new orders start as `NEW`), `provider`, `providerPaymentId`, `accessTokenHash`, `createdAt`, `updatedAt`, `version`. Indexes for the admin list: `ix_orders_created_at_id` `{ createdAt: -1, _id: -1 }` and `ix_orders_fulfillment_status_created_at` `{ fulfillmentStatus: 1, createdAt: -1 }`, created at startup by `auto-index-creation`.
 - `mock_provider_payments`: see the mock provider above.
 
 No card number, CVV or expiry is stored or accepted anywhere.
@@ -464,7 +469,7 @@ CORS: `/api/v1/checkout/**` allows `GET`, `HEAD`, `POST`, `OPTIONS` with `Conten
 
 Roles: `ADMIN` and `CUSTOMER` (stored on the user). Guests are not a role: they send no token and can use only the storefront and guest-cart endpoints.
 
-Every protected operation declares its role with `@PreAuthorize`. Every controller in `controller/admin/` carries a class-level `@PreAuthorize(SecurityConstants.HAS_ROLE_ADMIN)`; a test fails the build if one does not. In addition, `SecurityConfig` requires the `ADMIN` role for every `/api/v1/admin/**` URL as a safety net. Everything else is public.
+Every protected operation declares its role with `@PreAuthorize`. Every controller in `controller/admin/` carries a class-level `@PreAuthorize(SecurityConstants.HAS_ROLE_ADMIN)`; a test fails the build if one does not. `controller/order/AdminOrderController` carries the same class-level annotation. In addition, `SecurityConfig` requires the `ADMIN` role for every `/api/v1/admin/**` URL as a safety net. Everything else is public.
 
 Tokens are JWTs signed with HS256 using `JWT_SECRET`. Claims: `sub` (user id), `email`, `roles` (for example `["ADMIN"]`), `iss`, `iat` and `exp`. The signature, issuer and expiry are verified on every admin request; `exp` is required, and `exp`/`nbf` are checked with a tolerance of `JWT_CLOCK_SKEW` (60 seconds by default). A bearer token is read only on `/api/v1/admin/**`; a stale or invalid `Authorization` header sent to a public endpoint is ignored there. Sessions, cookies, CSRF tokens, form login and HTTP Basic are not used. Responses under `/api/v1/auth/**` and `/api/v1/admin/**` carry `Cache-Control: no-cache, no-store, max-age=0, must-revalidate`; public responses keep their previous caching headers.
 
@@ -542,6 +547,56 @@ No endpoint creates users. Administrators are created by hand.
 3. Sign in with `POST /api/v1/auth/admin/login`. To disable an admin, set `active: false`; to change the password, replace `passwordHash` with a new hash.
 
 The `users` collection is **never** synced from local or seed data to Atlas, by any script or data-copy step. Production admins exist only because someone inserted them by hand as above. The local `admin@local.test` account and its password exist only in the local Docker database.
+
+## Admin order management
+
+All three endpoints need an administrator token, answer with `Cache-Control: no-store`, and report errors as `application/problem+json` with a `code`. Order management never cancels orders, never sends notifications, keeps no status history and never changes the payment status, items or totals.
+
+### List
+
+`GET /api/v1/admin/orders`
+
+| Parameter | Default | Rules |
+|---|---|---|
+| `page` | `0` | 0..`app.admin.orders.pagination.max-page` (10000) |
+| `size` | `default-page-size` (20) | 1..`max-page-size` (100) |
+| `sort` | `newest` | `newest` (createdAt descending), `oldest`, `total_desc`, `total_asc`. Ties are broken by `_id` in the same direction, so pages stay stable. |
+| `fulfillmentStatus` | none | One of the statuses below |
+| `fulfillmentMethod` | none | `DELIVERY` or `PICKUP` |
+| `orderNumber` | none | Exact match; must look like `CS-20261204-K7M2QX` |
+| `createdFrom` | none | ISO-8601 instant such as `2026-12-01T00:00:00Z`; inclusive |
+| `createdTo` | none | ISO-8601 instant; exclusive. `createdFrom` must be earlier than `createdTo` (error on field `createdFrom`). |
+
+Response `200`: `{ items, page, size, totalItems, totalPages }` (same shape as `/api/v1/products`). Each item is `{ orderNumber, createdAt, contactName, fulfillmentMethod, itemCount, total, paymentStatus, fulfillmentStatus }`; `itemCount` is the sum of the item quantities. Only the customer's full name is listed; email, phone and address appear only in the details. Any invalid parameter returns `400 VALIDATION_ERROR` with the parameter in `errors[].field`.
+
+### Details
+
+`GET /api/v1/admin/orders/{orderNumber}` honours `Accept-Language` for item names, image alt texts, color names and pickup instructions (with the usual fallback).
+
+Response `200`: `{ orderNumber, createdAt, updatedAt, version, contact { fullName, email, phone }, fulfillment { method, address, pickupInstructions }, items[] { variantId, productId, productSlug, productName, sku, image, size, color, quantity, unitPrice, lineTotal }, subtotal, discountTotal, deliveryFee, total, paymentStatus, fulfillmentStatus, payment { provider, providerPaymentId }, allowedNextStatuses }`. Items, prices and names are the purchase-time snapshot. The internal `_id`, `checkoutPaymentId` and `accessTokenHash` are never returned.
+
+### Updating the fulfillment status
+
+`PATCH /api/v1/admin/orders/{orderNumber}/fulfillment-status` with `{ "status": "PROCESSING", "version": 0 }`. `version` is the value from the details the admin is looking at. Response `200` is the updated details: the new `fulfillmentStatus`, a new `updatedAt` and `version` increased by one.
+
+The backend first loads the order, then compares `version` (a mismatch is `ORDER_CONFLICT`), then checks that `status` is one of the allowed next statuses, and finally writes with one atomic conditional update that matches the order number, the version and the current status. If another admin changed the order in between, that update matches nothing and the response is `ORDER_CONFLICT`. Each successful change is logged at INFO with the order number, the old and new status and the admin's user id; contact data is never logged.
+
+Statuses and allowed transitions:
+
+| Method | Path |
+|---|---|
+| `DELIVERY` | `NEW` → `PROCESSING` → `SHIPPED` → `DELIVERED` |
+| `PICKUP` | `NEW` → `PROCESSING` → `READY_FOR_PICKUP` → `PICKED_UP` |
+
+`DELIVERED` and `PICKED_UP` are final. Skipping a step, going back, staying on the same status, or using a status of the other method is rejected. The transitions are configured in `application.yaml` under `app.orders.fulfillment-transitions` (method → current status → list of next statuses) and bound to `OrderFulfillmentTransitionProperties`. A status without an entry has no next status. Startup fails if the map is empty, a list is empty, a value is not a known status, or a status lists itself. Orders created before this feature stay `NEW`; no data migration is needed.
+
+| Status | `code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | Malformed order number, missing or unknown `status`, missing, negative or non-integer `version`, malformed body |
+| 401 | `AUTHENTICATION_REQUIRED` | No token, or a token whose user is not an active `ADMIN` |
+| 404 | `ORDER_NOT_FOUND` | Unknown order number |
+| 409 | `ORDER_STATUS_TRANSITION_NOT_ALLOWED` | `status` is not in the order's allowed next statuses (including the same status and any move from a final status) |
+| 409 | `ORDER_CONFLICT` | `version` is not the stored version, or the order changed while the update was being written. Reload the details and try again. |
 
 ## Deployment (Render)
 

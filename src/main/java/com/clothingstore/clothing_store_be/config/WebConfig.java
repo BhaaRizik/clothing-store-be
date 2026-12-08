@@ -25,7 +25,8 @@ import tools.jackson.databind.type.LogicalType;
 @RequiredArgsConstructor
 @Import(ProblemDetailFactory.class)
 @EnableConfigurationProperties({CorsProperties.class, CatalogPaginationProperties.class, CatalogSlugProperties.class,
-        CartProperties.class, ErrorProperties.class, I18nProperties.class, CheckoutProperties.class})
+        CartProperties.class, ErrorProperties.class, I18nProperties.class, CheckoutProperties.class,
+        AdminOrderPaginationProperties.class})
 public class WebConfig implements WebMvcConfigurer {
 
     private final CorsProperties corsProperties;

@@ -225,14 +225,15 @@ class AdminAuthorizationApiIntegrationTests {
     }
 
     @Test
-    void validTokenWithoutTheAdminRoleGets403() {
+    void validTokenOfANonAdminUserGets401() {
         User customer = saveUser(uniqueEmail(), UserRole.CUSTOMER, true);
 
         CartApiTestResponse customerRole = getMe("Authorization", "Bearer " + validToken(customer.id(), List.of("CUSTOMER")));
         CartApiTestResponse noRoles = getMe("Authorization", "Bearer " + validToken(customer.id(), List.of()));
 
-        assertProblem(customerRole, 403, "ACCESS_DENIED");
-        assertProblem(noRoles, 403, "ACCESS_DENIED");
+        assertProblem(customerRole, 401, "AUTHENTICATION_REQUIRED");
+        assertThat(customerRole.header("WWW-Authenticate")).isEqualTo("Bearer");
+        assertProblem(noRoles, 401, "AUTHENTICATION_REQUIRED");
     }
 
     @Test

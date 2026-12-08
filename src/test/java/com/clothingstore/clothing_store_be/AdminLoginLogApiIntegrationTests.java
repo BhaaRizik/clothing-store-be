@@ -91,7 +91,7 @@ class AdminLoginLogApiIntegrationTests {
         String customerToken = fixtures.validToken(customer.id(), List.of(CUSTOMER_ROLE));
         String garbageToken = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.not-a-valid-signature-value";
 
-        assertThat(fixtures.getMeWithToken(customerToken).status()).isEqualTo(403);
+        assertThat(fixtures.getMeWithToken(customerToken).status()).isEqualTo(401);
         assertThat(fixtures.getMeWithToken(garbageToken).status()).isEqualTo(401);
 
         assertNoSecrets(output, List.of(customerToken, customerToken.split("\\.")[2], garbageToken,

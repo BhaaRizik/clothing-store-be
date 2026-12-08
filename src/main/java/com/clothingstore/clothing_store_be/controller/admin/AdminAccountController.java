@@ -34,9 +34,9 @@ public class AdminAccountController {
     @ApiResponse(responseCode = "200", description = "The administrator the access token belongs to")
     @ApiResponse(responseCode = "401",
             description = "AUTHENTICATION_REQUIRED: missing, malformed, expired or invalid token, "
-                    + "or the account no longer exists or is inactive",
+                    + "or the account no longer exists, is inactive or is not an administrator",
             content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "403", description = "ACCESS_DENIED: the token does not carry the ADMIN role",
+    @ApiResponse(responseCode = "403", description = "ACCESS_DENIED: safety net only; tokens of accounts that are not active administrators get 401",
             content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
     public AdminProfileResponse getCurrentAdmin(@AuthenticationPrincipal Jwt accessToken) {
         return adminAccountService.findCurrentAdmin(accessToken.getSubject())

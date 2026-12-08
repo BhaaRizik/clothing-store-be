@@ -5,6 +5,7 @@ import com.clothingstore.clothing_store_be.dto.auth.AdminLoginRequest;
 import com.clothingstore.clothing_store_be.dto.auth.AdminLoginResponse;
 import com.clothingstore.clothing_store_be.exception.auth.InvalidCredentialsException;
 import com.clothingstore.clothing_store_be.exception.auth.TooManyLoginAttemptsException;
+import com.clothingstore.clothing_store_be.service.auth.ActiveAdminAuthenticationService;
 import com.clothingstore.clothing_store_be.service.auth.AdminAuthService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,6 +39,9 @@ class AdminAuthControllerTest {
 
     @MockitoBean
     private AdminAuthService adminAuthService;
+
+    @MockitoBean
+    private ActiveAdminAuthenticationService activeAdminAuthenticationService;
 
     @Test
     void returnsTheTokenResponse() throws Exception {

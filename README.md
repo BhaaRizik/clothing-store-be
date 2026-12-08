@@ -466,7 +466,7 @@ Roles: `ADMIN` and `CUSTOMER` (stored on the user). Guests are not a role: they 
 
 Every protected operation declares its role with `@PreAuthorize`. Every controller in `controller/admin/` carries a class-level `@PreAuthorize(SecurityConstants.HAS_ROLE_ADMIN)`; a test fails the build if one does not. In addition, `SecurityConfig` requires the `ADMIN` role for every `/api/v1/admin/**` URL as a safety net. Everything else is public.
 
-Tokens are stateless JWTs signed with HS256 using `JWT_SECRET`. Claims: `sub` (user id), `email`, `roles` (for example `["ADMIN"]`), `iss`, `iat` and `exp`. The signature, issuer and expiry are verified on every admin request; `exp` is required, and `exp`/`nbf` are checked with a tolerance of `JWT_CLOCK_SKEW` (60 seconds by default). A bearer token is read only on `/api/v1/admin/**`; a stale or invalid `Authorization` header sent to a public endpoint is ignored there. Sessions, cookies, CSRF tokens, form login and HTTP Basic are not used. Responses under `/api/v1/auth/**` and `/api/v1/admin/**` carry `Cache-Control: no-cache, no-store, max-age=0, must-revalidate`; public responses keep their previous caching headers.
+Tokens are JWTs signed with HS256 using `JWT_SECRET`. Claims: `sub` (user id), `email`, `roles` (for example `["ADMIN"]`), `iss`, `iat` and `exp`. The signature, issuer and expiry are verified on every admin request; `exp` is required, and `exp`/`nbf` are checked with a tolerance of `JWT_CLOCK_SKEW` (60 seconds by default). A bearer token is read only on `/api/v1/admin/**`; a stale or invalid `Authorization` header sent to a public endpoint is ignored there. Sessions, cookies, CSRF tokens, form login and HTTP Basic are not used. Responses under `/api/v1/auth/**` and `/api/v1/admin/**` carry `Cache-Control: no-cache, no-store, max-age=0, must-revalidate`; public responses keep their previous caching headers.
 
 `POST /api/v1/auth/admin/login`
 
@@ -494,10 +494,10 @@ Response `200`: `{ "id": "...", "email": "admin@example.com", "role": "ADMIN" }`
 
 | Status | `code` | When |
 |---|---|---|
-| 401 | `AUTHENTICATION_REQUIRED` | Missing, malformed, expired or tampered token, a token signed with another key or issued by another issuer, or a token whose user no longer exists or is inactive. Carries `WWW-Authenticate: Bearer`. |
-| 403 | `ACCESS_DENIED` | A valid token without the `ADMIN` role, for example a `CUSTOMER` token. |
+| 401 | `AUTHENTICATION_REQUIRED` | Missing, malformed, expired or tampered token, a token signed with another key or issued by another issuer, or a token whose user no longer exists, is inactive or is not an `ADMIN` (for example a `CUSTOMER`). Carries `WWW-Authenticate: Bearer`. |
+| 403 | `ACCESS_DENIED` | Safety net of the URL rule and `@PreAuthorize`. Not reached with a token issued by this backend, because a user who is not an active `ADMIN` is already rejected with `401`. |
 
-Tokens stay valid until they expire. A deactivated or deleted admin is rejected by `/api/v1/admin/me`, which checks the database; other admin endpoints rely on the token alone. To sign every admin out immediately, rotate `JWT_SECRET`.
+Central revocation: on every request to `/api/v1/admin/**`, after the signature, issuer and expiry checks, `ActiveAdminAuthenticationService` loads the token's user (`sub`) from the `users` collection by `_id` and accepts the token only if that user exists, is `active` and has the role `ADMIN`. The granted authority comes from the stored role; the token's `roles` claim is not used for authorization. A deleted, deactivated or demoted admin's existing token therefore gets `401 AUTHENTICATION_REQUIRED` on the next admin request, on every admin endpoint. Nothing is cached, so the change takes effect immediately, and reactivating the user makes an unexpired token work again. Each rejection is logged at WARN with the user id only (never the email or the token). Public endpoints never read the token and never do this lookup. To sign every admin out at once, rotate `JWT_SECRET`: every token signed with the old secret is then rejected.
 
 Swagger UI lists the `bearerAuth` scheme; use **Authorize** with the access token to call admin endpoints.
 
@@ -509,7 +509,7 @@ Users live in the `users` collection:
 | `email` | string | stored lowercase; unique index `uk_users_email` |
 | `passwordHash` | string | BCrypt (`$2a$`, `$2b$` or `$2y$`); never returned |
 | `role` | string | `ADMIN` or `CUSTOMER` |
-| `active` | bool | `false` blocks login and `/api/v1/admin/me` |
+| `active` | bool | `false` blocks login and every `/api/v1/admin/**` request |
 | `createdAt`, `updatedAt` | date | not returned by the API |
 
 No endpoint creates users. Administrators are created by hand.

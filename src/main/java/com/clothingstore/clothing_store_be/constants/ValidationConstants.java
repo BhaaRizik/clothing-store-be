@@ -79,4 +79,17 @@ public final class ValidationConstants {
     public static final String FULFILLMENT_PROPERTY = "fulfillment";
     public static final String MOCK_WEBHOOK_SECRET_REGEX = "^$|^.{32,}$";
     public static final String MOCK_WEBHOOK_SECRET_LENGTH_MESSAGE = "must be empty or at least 32 characters long";
+    public static final String ADMIN_ORDER_SORT_PATTERN = AdminOrderSortParameters.NEWEST + "|"
+            + AdminOrderSortParameters.OLDEST + "|" + AdminOrderSortParameters.TOTAL_DESC + "|"
+            + AdminOrderSortParameters.TOTAL_ASC;
+    public static final String ADMIN_ORDER_SORT_MESSAGE = "must be one of: " + AdminOrderSortParameters.NEWEST + ", "
+            + AdminOrderSortParameters.OLDEST + ", " + AdminOrderSortParameters.TOTAL_DESC + ", "
+            + AdminOrderSortParameters.TOTAL_ASC;
+    public static final String ORDER_NUMBER_MESSAGE = "must be an order number like CS-20261204-K7M2QX";
+    public static final String CREATED_RANGE_MESSAGE = "must be earlier than createdTo";
+    public static final String CREATED_RANGE_PARAMETERS_MISSING_MESSAGE =
+            "the constrained method must declare createdFrom and createdTo parameters";
+    public static final String SAME_STATUS_TRANSITIONS_MESSAGE = "a fulfillment status must not transition to itself";
+    public static final String SAME_STATUS_TRANSITION_MESSAGE_FORMAT = "%s status %s must not transition to itself";
+    public static final String FULFILLMENT_TRANSITIONS_PROPERTY = "fulfillmentTransitions";
 }

@@ -46,11 +46,13 @@ There is no `spring.profiles.active` in any YAML file. If you start the app with
 | `I18N_SUPPORTED_LANGUAGES` | `app.i18n.supported-languages` | `he,en,ar` (default in `application.yaml`) | `he,en,ar` (default) | Comma-separated language codes the API can answer in. Matched against the `Accept-Language` request header. |
 | `I18N_FALLBACK_LANGUAGE` | `app.i18n.fallback-language` | `en` (default) | `en` (default) | Language used when the request has no supported language, and the per-field fallback when a translation is missing. |
 | `SERVER_ERROR_PATH` | `server.error.path` | `/error` (default in `application.yaml`) | `/error` (default) | Path of the fallback endpoint that renders servlet-level errors (filter exceptions, `sendError`) as `application/problem+json`. Same in every profile, so it is not set in the profile files. |
-| `JWT_SECRET` | `app.security.jwt.secret` | a dev-only value in `application-local.yaml` | not in the file (must be set in the environment) | HMAC key that signs and verifies admin access tokens (HS256). At least 32 bytes; startup fails if it is missing or shorter. Generate one with `openssl rand -base64 48`. Never commit the production value. Changing it signs every admin out. |
+| `JWT_SECRET` | `app.security.jwt.secret` | a dev-only value in `application-local.yaml` | not in the file (must be set in the environment) | HMAC key that signs and verifies admin and customer access tokens (HS256). At least 32 bytes; startup fails if it is missing or shorter. Generate one with `openssl rand -base64 48`. Never commit the production value. Changing it signs every admin and customer out. |
 | `JWT_ISSUER` | `app.security.jwt.issuer` | `clothing-store-be` (default in `application.yaml`) | `clothing-store-be` (default) | `iss` claim written into tokens; tokens with another issuer are rejected. |
 | `ADMIN_TOKEN_TTL` | `app.security.jwt.access-token-ttl` | `2h` (default) | `2h` (default) | Lifetime of an admin access token. Spring duration format. There is no refresh token: the admin signs in again after it expires. |
+| `CUSTOMER_TOKEN_TTL` | `app.security.jwt.customer-access-token-ttl` | `24h` (default in `application.yaml`) | `24h` (default) | Lifetime of a customer access token from registration or customer sign-in. Spring duration format, at least 1 second. There is no refresh token: the customer signs in again after it expires. |
+| `ACCOUNT_ORDERS_MAX_PAGE`, `ACCOUNT_ORDERS_MAX_PAGE_SIZE`, `ACCOUNT_ORDERS_DEFAULT_PAGE_SIZE` | `app.account.orders.pagination.{max-page,max-page-size,default-page-size}` | `10000`, `50`, `20` (defaults) | `10000`, `50`, `20` (defaults) | Pagination limits of `GET /api/v1/account/orders` (see [Pagination limits](#pagination-limits)). |
 | `JWT_CLOCK_SKEW` | `app.security.jwt.clock-skew` | `60s` (default in `application.yaml`) | `60s` (default) | Tolerance for clock differences when checking a token's `exp` and `nbf`. Must not be negative. A token without `exp` is always rejected. |
-| `LOGIN_MAX_FAILED_ATTEMPTS` | `app.security.login.max-failed-attempts` | `5` (default) | `5` (default) | Failed admin logins allowed for one email within `LOGIN_LOCKOUT_WINDOW` before further attempts get `429`. |
+| `LOGIN_MAX_FAILED_ATTEMPTS` | `app.security.login.max-failed-attempts` | `5` (default) | `5` (default) | Failed admin or customer logins allowed for one email within `LOGIN_LOCKOUT_WINDOW` before further attempts get `429`. |
 | `LOGIN_LOCKOUT_WINDOW` | `app.security.login.lockout-window` | `15m` (default) | `15m` (default) | Window in which failures are counted, and how long the lockout lasts after the last allowed failure. |
 | `CHECKOUT_PAYMENT_TTL` | `app.checkout.payment-ttl` | `30m` (default in `application.yaml`) | `30m` (default) | How long a started payment can be completed. After it, polling turns a pending payment into `EXPIRED` and the mock provider refuses completion. Must be at least 1 second. |
 | `ORDER_NUMBER_MAX_ATTEMPTS` | `app.checkout.order-number-max-attempts` | `5` (default) | `5` (default) | How many random order numbers are tried when one collides with an existing order. |
@@ -83,6 +85,8 @@ These limits are configured in `application.yaml` under `app.catalog.pagination`
 Values above a maximum return `400 VALIDATION_ERROR` with, for example, `errors: [{ "field": "page", "message": "must be less than or equal to 10000" }]`.
 
 The admin order list has its own limits under `app.admin.orders.pagination`, bound to `AdminOrderPaginationProperties`: `max-page` `10000`, `max-page-size` `100`, `default-page-size` `20`. All values must be positive or startup fails.
+
+The customer order history (`GET /api/v1/account/orders`) has its own limits under `app.account.orders.pagination`, bound to `AccountOrderPaginationProperties` and to the `ACCOUNT_ORDERS_*` variables, with the same defaults (`10000`, `50`, `20`) and the same error format.
 
 ### Cart limits
 
@@ -185,13 +189,13 @@ constants/    fixed literals: messages, patterns, sort parameter names
 validation/   Bean Validation constraints that check request values against configured limits
 ```
 
-Inside `controller`, `service`, `repository`, `model`, `dto`, `mapper` and `exception`, classes are grouped in domain sub-packages: `cart/`, `checkout/`, `payment/`, `order/`, `category/`, `product/`, `promotion/`, `auth/` (admin login), `admin/` (protected admin endpoints), `user/`, plus `common/` for shared types (`PageResponse`, `Money`, `ImageResponse`, `FieldErrorResponse`, `MoneyMapper`, `ErrorCode`, `ResourceNotFoundException`, `ConflictException`, `GlobalExceptionHandler`). Example: `repository/product/ProductRepository`. `config`, `constants` and `validation` stay flat. Tests mirror the same packages.
+Inside `controller`, `service`, `repository`, `model`, `dto`, `mapper` and `exception`, classes are grouped in domain sub-packages: `cart/`, `checkout/`, `payment/`, `order/`, `category/`, `product/`, `promotion/`, `auth/` (admin and customer sign-in), `admin/` (protected admin endpoints), `account/` (signed-in customer endpoints), `user/`, plus `common/` for shared types (`PageResponse`, `Money`, `ImageResponse`, `FieldErrorResponse`, `MoneyMapper`, `ErrorCode`, `ResourceNotFoundException`, `ConflictException`, `GlobalExceptionHandler`). Example: `repository/product/ProductRepository`. `config`, `constants` and `validation` stay flat. Tests mirror the same packages.
 
 Conventions: Lombok `@RequiredArgsConstructor` for injection and `@Slf4j` for logging; MapStruct for all mapping; DTOs and documents hold fields only; tunables come from `application.yaml`; no comments in source code.
 
 ## API (v1)
 
-The storefront and guest-cart endpoints are public and need no authentication. Endpoints under `/api/v1/admin/**` require an administrator access token (see [Admin authorization](#admin-authorization)).
+The storefront and guest-cart endpoints are public and need no authentication. Endpoints under `/api/v1/admin/**` require an administrator access token (see [Admin authorization](#admin-authorization)) and endpoints under `/api/v1/account/**` require a customer access token (see [Customer accounts](#customer-accounts)).
 
 | Endpoint | Description |
 |---|---|
@@ -200,6 +204,11 @@ The storefront and guest-cart endpoints are public and need no authentication. E
 | `GET /api/v1/admin/orders?page=0&size=20&sort=newest&fulfillmentStatus=&fulfillmentMethod=&orderNumber=&createdFrom=&createdTo=` | Admin only. Paginated order summaries. See [Admin order management](#admin-order-management). |
 | `GET /api/v1/admin/orders/{orderNumber}` | Admin only. Order details with contact, items, totals, payment reference and `allowedNextStatuses`. |
 | `PATCH /api/v1/admin/orders/{orderNumber}/fulfillment-status` | Admin only. Moves the order to the next fulfillment status `{ status, version }`. |
+| `POST /api/v1/auth/customer/register` | Public. Creates a customer account and signs it in. `201` with an access token. |
+| `POST /api/v1/auth/customer/login` | Public. Signs a customer in and returns an access token. |
+| `GET /api/v1/account/me` | Customer only. `{ fullName, email, phone }`. |
+| `GET /api/v1/account/orders?page=0&size=20` | Customer only. The customer's orders, newest first. |
+| `GET /api/v1/account/orders/{orderNumber}` | Customer only. One of the customer's orders, same body as `GET /api/v1/orders/{orderNumber}`. |
 | `GET /api/v1/categories` | Active categories, sorted by `displayOrder` and then the stored `name` object (English first) |
 | `GET /api/v1/categories/{slug}` | One active category. Returns 404 `CATEGORY_NOT_FOUND` if missing or inactive, and 400 `VALIDATION_ERROR` (field `slug`) if the slug is malformed. |
 | `GET /api/v1/products?category=&featured=&page=0&size=20&sort=newest` | Paginated active product cards. `page` is 0..`max-page` (10000) and `size` is 1..`max-page-size` (50), with `size` defaulting to `default-page-size` (20). `sort` is one of `newest`, `name`, `price_asc`, `price_desc`; `name` sorts by the name in the resolved language (`name.<lang>`), then by the English name for products without that translation, then by id. MongoDB's default binary string order is used, and products without a translation in the resolved language sort first. A malformed `category` returns 400 `VALIDATION_ERROR` (field `category`) and an unknown or inactive one returns 404 `CATEGORY_NOT_FOUND`. |
@@ -212,7 +221,7 @@ The storefront and guest-cart endpoints are public and need no authentication. E
 | `DELETE /api/v1/cart/items/{variantId}` | Removes the line. |
 | `GET /api/v1/checkout/options` | Enabled fulfillment methods with fees, the currency and the active payment provider. |
 | `POST /api/v1/checkout/quote` | Prices the cart (`X-Cart-Id`) for `{ fulfillmentMethod }`. |
-| `POST /api/v1/checkout/payments` | Starts a payment for the cart (`X-Cart-Id`). `201`, returns `paymentId`, `accessToken` and `redirectUrl`. |
+| `POST /api/v1/checkout/payments` | Starts a payment for the cart (`X-Cart-Id`). `201`, returns `paymentId`, `accessToken` and `redirectUrl`. An optional customer `Authorization: Bearer` token links the order to the customer. |
 | `GET /api/v1/checkout/payments/{paymentId}` | Payment status (`X-Checkout-Token`). |
 | `GET /api/v1/orders/{orderNumber}` | A paid order (`X-Order-Token`). |
 | `POST /api/v1/payments/webhooks` | Provider webhook, verified by the active `PaymentGateway`. |
@@ -222,7 +231,7 @@ All endpoints accept `Accept-Language` and answer with `Vary: Accept-Language`; 
 
 Money is returned as `{ "amount": "49.90", "currency": "ILS" }`. Errors use RFC 9457 problem details (`application/problem+json`) with `type`, `title`, `status`, `detail` and a stable `code`. The codes are:
 
-- Domain: `CATEGORY_NOT_FOUND`, `PRODUCT_NOT_FOUND`, `CART_NOT_FOUND`, `CART_ITEM_NOT_FOUND`, `VARIANT_UNAVAILABLE`, `INSUFFICIENT_STOCK`, `CART_ITEM_LIMIT_EXCEEDED`, `CART_CONFLICT`, `CART_EMPTY` (409), `CHECKOUT_ITEMS_UNAVAILABLE` (409), `CHECKOUT_TOTAL_CHANGED` (409), `PAYMENT_NOT_FOUND` (404), `PAYMENT_EXPIRED` (409), `ORDER_NOT_FOUND` (404).
+- Domain: `CATEGORY_NOT_FOUND`, `PRODUCT_NOT_FOUND`, `CART_NOT_FOUND`, `CART_ITEM_NOT_FOUND`, `VARIANT_UNAVAILABLE`, `INSUFFICIENT_STOCK`, `CART_ITEM_LIMIT_EXCEEDED`, `CART_CONFLICT`, `CART_EMPTY` (409), `CHECKOUT_ITEMS_UNAVAILABLE` (409), `CHECKOUT_TOTAL_CHANGED` (409), `PAYMENT_NOT_FOUND` (404), `PAYMENT_EXPIRED` (409), `ORDER_NOT_FOUND` (404), `EMAIL_ALREADY_REGISTERED` (409).
 - Security: `AUTHENTICATION_REQUIRED` (401), `ACCESS_DENIED` (403), `INVALID_CREDENTIALS` (401), `TOO_MANY_LOGIN_ATTEMPTS` (429), `INVALID_PAYMENT_SIGNATURE` (401, webhook signature check failed).
 - Request and framework: `VALIDATION_ERROR` (also returned, with an empty `errors` list, when Spring Security's request firewall rejects a URL, for example a path containing an encoded `.`, `%`, line feed or carriage return), `ROUTE_NOT_FOUND` (404), `METHOD_NOT_ALLOWED` (405), `NOT_ACCEPTABLE` (406), `UNSUPPORTED_MEDIA_TYPE` (415).
 - Server: `INTERNAL_ERROR` (500) and `SERVICE_UNAVAILABLE` (503 when MongoDB is unreachable).
@@ -362,7 +371,7 @@ Carts live in the `carts` collection:
 
 Index: `ttl_carts_updated_at` on `{ updatedAt: 1 }` with `expireAfterSeconds` from `CART_INACTIVE_EXPIRY`.
 
-CORS: `/api/v1/cart/**` allows `GET`, `HEAD`, `POST`, `PATCH`, `DELETE` and `OPTIONS`; the rest of `/api/**` stays read-only (`GET`, `HEAD`, `OPTIONS`). Both allow only the `Content-Type`, `Accept`, `Accept-Language` and `X-Cart-Id` request headers, the configured origins, and no credentials. `/api/v1/auth/**` (`POST`, `OPTIONS`) allows `Content-Type`, `Accept` and `Accept-Language`; the login request never carries a token. `/api/v1/admin/**` (`GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`) allows `Content-Type`, `Accept`, `Accept-Language` and `Authorization`. Both accept the configured origins only and no credentials. `Authorization` is allowed **only** on `/api/v1/admin/**`, so the frontend must attach the token only to admin requests; otherwise the browser blocks the public or login request after the preflight.
+CORS: `/api/v1/cart/**` allows `GET`, `HEAD`, `POST`, `PATCH`, `DELETE` and `OPTIONS`; the rest of `/api/**` stays read-only (`GET`, `HEAD`, `OPTIONS`). Both allow only the `Content-Type`, `Accept`, `Accept-Language` and `X-Cart-Id` request headers, the configured origins, and no credentials. `/api/v1/auth/**` (`POST`, `OPTIONS`) allows `Content-Type`, `Accept` and `Accept-Language`; the login request never carries a token. `/api/v1/admin/**` (`GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`) allows `Content-Type`, `Accept`, `Accept-Language` and `Authorization`; `/api/v1/account/**` (`GET`, `HEAD`, `OPTIONS`) allows the same headers. All accept the configured origins only and no credentials. `Authorization` is allowed **only** on `/api/v1/admin/**`, `/api/v1/account/**` and `/api/v1/checkout/**`, so the frontend must attach the token only to those requests; otherwise the browser blocks the public or login request after the preflight.
 
 ## Checkout and payment
 
@@ -379,6 +388,7 @@ Guest checkout turns a cart into a paid order. The browser never sends card data
      "address": { "city": "Haifa", "street": "Herzl", "houseNumber": "12", "apartment": "4", "postalCode": "3303112", "notes": "Ring twice" },
      "expectedTotal": { "amount": "109.80", "currency": "ILS" } }
    ```
+   Optionally with `Authorization: Bearer <customer access token>`: the payment and the order it becomes are then linked to that customer (`customerId`) and the order appears in `GET /api/v1/account/orders`. The contact snapshot from the body is stored either way. Without the header this is a guest checkout exactly as before. A malformed, expired or revoked token gets `401 AUTHENTICATION_REQUIRED` and a token of a non-customer account (an admin) gets `403 ACCESS_DENIED`; no payment is started in either case. The request
    re-prices the cart, re-checks stock, compares `expectedTotal` with the server total, stores a `checkout_payments` document with snapshots of the contact, fulfillment and items, and asks the provider for a payment. Response `201` with `Location: /api/v1/checkout/payments/{paymentId}`:
    `{ paymentId, accessToken, status: "PENDING", redirectUrl, expiresAt }`. The frontend keeps `accessToken` (for example in `sessionStorage`) and sends the browser to `redirectUrl`.
 4. The provider returns the browser to `{PAYMENT_RETURN_BASE_URL}/checkout/result/{paymentId}`. That redirect proves nothing; the result page polls `GET /api/v1/checkout/payments/{paymentId}` with `X-Checkout-Token: <accessToken>` and gets `{ status, orderNumber, orderAccessToken }`. `status` is `PENDING`, `SUCCEEDED`, `FAILED`, `CANCELLED`, `EXPIRED` or `REFUNDED`. `orderNumber` and `orderAccessToken` are set only when `SUCCEEDED`.
@@ -457,21 +467,21 @@ No checkout, order or controller code changes.
 
 ### Collections
 
-- `checkout_payments`: `_id` (UUID string), `cartId`, `status` (`PENDING`, `CONFIRMING`, `SUCCEEDED`, `FAILED`, `CANCELLED`, `EXPIRED`, `REFUNDED`), `provider`, `providerPaymentId` (unique index `uk_checkout_payments_provider_payment_id`), `redirectUrl`, `accessTokenHash`, `contact`, `fulfillment { method, address, fee, pickupInstructions }`, `items[] { productId, variantId, sku, productName{lang}, productSlug, image, size, color, quantity, unitPrice, lineTotal }`, `subtotal`, `deliveryFee`, `total` (Decimal128), `currency`, `expiresAt`, `orderId`, `orderNumber`, `orderAccessToken`, `createdAt`, `updatedAt`, `version`.
-- `orders`: `_id`, `orderNumber` (unique `uk_orders_order_number`), `checkoutPaymentId` (unique `uk_orders_checkout_payment_id`), `contact`, `fulfillment`, `items`, `subtotal`, `discountTotal` (`0.00`), `deliveryFee`, `total`, `currency`, `paymentStatus` (`PAID`), `fulfillmentStatus` (`NEW`, `PROCESSING`, `SHIPPED`, `DELIVERED`, `READY_FOR_PICKUP`, `PICKED_UP`; new orders start as `NEW`), `provider`, `providerPaymentId`, `accessTokenHash`, `createdAt`, `updatedAt`, `version`. Indexes for the admin list: `ix_orders_created_at_id` `{ createdAt: -1, _id: -1 }` and `ix_orders_fulfillment_status_created_at` `{ fulfillmentStatus: 1, createdAt: -1 }`, created at startup by `auto-index-creation`.
+- `checkout_payments`: `_id` (UUID string), `cartId`, `customerId` (ObjectId of the signed-in customer; absent for guest checkout), `status` (`PENDING`, `CONFIRMING`, `SUCCEEDED`, `FAILED`, `CANCELLED`, `EXPIRED`, `REFUNDED`), `provider`, `providerPaymentId` (unique index `uk_checkout_payments_provider_payment_id`), `redirectUrl`, `accessTokenHash`, `contact`, `fulfillment { method, address, fee, pickupInstructions }`, `items[] { productId, variantId, sku, productName{lang}, productSlug, image, size, color, quantity, unitPrice, lineTotal }`, `subtotal`, `deliveryFee`, `total` (Decimal128), `currency`, `expiresAt`, `orderId`, `orderNumber`, `orderAccessToken`, `createdAt`, `updatedAt`, `version`.
+- `orders`: `_id`, `orderNumber` (unique `uk_orders_order_number`), `checkoutPaymentId` (unique `uk_orders_checkout_payment_id`), `customerId` (ObjectId copied from the payment; absent for guest orders; compound index `ix_orders_customer_id_created_at_id` on `{ customerId: 1, createdAt: -1, _id: -1 }` for the order history), `contact`, `fulfillment`, `items`, `subtotal`, `discountTotal` (`0.00`), `deliveryFee`, `total`, `currency`, `paymentStatus` (`PAID`), `fulfillmentStatus` (`NEW`, `PROCESSING`, `SHIPPED`, `DELIVERED`, `READY_FOR_PICKUP`, `PICKED_UP`; new orders start as `NEW`), `provider`, `providerPaymentId`, `accessTokenHash`, `createdAt`, `updatedAt`, `version`. Indexes for the admin list: `ix_orders_created_at_id` `{ createdAt: -1, _id: -1 }` and `ix_orders_fulfillment_status_created_at` `{ fulfillmentStatus: 1, createdAt: -1 }`, created at startup by `auto-index-creation`.
 - `mock_provider_payments`: see the mock provider above.
 
 No card number, CVV or expiry is stored or accepted anywhere.
 
-CORS: `/api/v1/checkout/**` allows `GET`, `HEAD`, `POST`, `OPTIONS` with `Content-Type`, `Accept`, `Accept-Language`, `X-Cart-Id` and `X-Checkout-Token`, and exposes `Location`; `/api/v1/orders/**` allows `GET`, `HEAD`, `OPTIONS` with `X-Order-Token`; `/api/v1/payments/mock/**` allows `GET`, `HEAD`, `POST`, `OPTIONS`. The webhook is called server to server and needs no CORS. All of these endpoints are public in Spring Security (no bearer token is read outside `/api/v1/admin/**`), and CSRF protection is disabled for the stateless API.
+CORS: `/api/v1/checkout/**` allows `GET`, `HEAD`, `POST`, `OPTIONS` with `Content-Type`, `Accept`, `Accept-Language`, `X-Cart-Id`, `X-Checkout-Token` and `Authorization`, and exposes `Location`; `/api/v1/orders/**` allows `GET`, `HEAD`, `OPTIONS` with `X-Order-Token`; `/api/v1/payments/mock/**` allows `GET`, `HEAD`, `POST`, `OPTIONS`. The webhook is called server to server and needs no CORS. All of these endpoints are public in Spring Security; the only one that reads a bearer token is `POST /api/v1/checkout/payments`, where it is optional. CSRF protection is disabled for the stateless API.
 
 ## Admin authorization
 
-Roles: `ADMIN` and `CUSTOMER` (stored on the user). Guests are not a role: they send no token and can use only the storefront and guest-cart endpoints.
+Roles: `ADMIN` and `CUSTOMER` (stored on the user). Guests are not a role: they send no token and can use only the storefront, guest-cart and guest-checkout endpoints.
 
 Every protected operation declares its role with `@PreAuthorize`. Every controller in `controller/admin/` carries a class-level `@PreAuthorize(SecurityConstants.HAS_ROLE_ADMIN)`; a test fails the build if one does not. `controller/order/AdminOrderController` carries the same class-level annotation. In addition, `SecurityConfig` requires the `ADMIN` role for every `/api/v1/admin/**` URL as a safety net. Everything else is public.
 
-Tokens are JWTs signed with HS256 using `JWT_SECRET`. Claims: `sub` (user id), `email`, `roles` (for example `["ADMIN"]`), `iss`, `iat` and `exp`. The signature, issuer and expiry are verified on every admin request; `exp` is required, and `exp`/`nbf` are checked with a tolerance of `JWT_CLOCK_SKEW` (60 seconds by default). A bearer token is read only on `/api/v1/admin/**`; a stale or invalid `Authorization` header sent to a public endpoint is ignored there. Sessions, cookies, CSRF tokens, form login and HTTP Basic are not used. Responses under `/api/v1/auth/**` and `/api/v1/admin/**` carry `Cache-Control: no-cache, no-store, max-age=0, must-revalidate`; public responses keep their previous caching headers.
+Tokens are JWTs signed with HS256 using `JWT_SECRET`. Claims: `sub` (user id), `email`, `roles` (for example `["ADMIN"]`), `iss`, `iat` and `exp`. The signature, issuer and expiry are verified on every admin request; `exp` is required, and `exp`/`nbf` are checked with a tolerance of `JWT_CLOCK_SKEW` (60 seconds by default). A bearer token is read only on `/api/v1/admin/**`, `/api/v1/account/**` and `POST /api/v1/checkout/payments`; a stale or invalid `Authorization` header sent to any other endpoint is ignored there. Sessions, cookies, CSRF tokens, form login and HTTP Basic are not used. Responses under `/api/v1/auth/**`, `/api/v1/admin/**` and `/api/v1/account/**` carry `Cache-Control: no-cache, no-store, max-age=0, must-revalidate`; public responses keep their previous caching headers.
 
 `POST /api/v1/auth/admin/login`
 
@@ -491,7 +501,9 @@ Response `200`:
 
 Each attempt is reserved atomically before the password is checked and counts as a failure unless it succeeds, so concurrent requests for one email can never get more than `LOGIN_MAX_FAILED_ATTEMPTS` password checks within a window.
 
-The failure counter is kept in memory per application instance and is reset by a restart. Expired entries are dropped.
+The failure counter is kept in memory per application instance and is reset by a restart. Expired entries are dropped. Admin and customer sign-in keep separate counters (keys prefixed `admin:` and `customer:`), so failed customer logins with an administrator's email never lock that administrator out of the admin login.
+
+Password hashing: the `PasswordEncoder` is a `DelegatingPasswordEncoder` from `spring-security-crypto`. New hashes (customer registration) use PBKDF2-HMAC-SHA256 with Spring Security's 5.8 defaults (310,000 iterations, 16-byte salt) and are stored with the prefix `{pbkdf2@SpringSecurity_v5_8}`. PBKDF2 hashes the whole password, so the full 8..128 character range, including multibyte characters beyond 72 bytes, works; BCrypt would reject such passwords. Stored hashes without a prefix (`$2a$`, `$2b$`, `$2y$`, as in `seed.js` and hand-made admin documents) and hashes prefixed `{bcrypt}` are still verified with BCrypt, so existing administrators keep signing in. For an unknown email, the password is checked against a dummy hash of a random 32-byte secret, created at startup by the same encoder with the default PBKDF2 settings, so the check costs the same as for a real PBKDF2 hash. Known limitation: administrators whose stored hash is BCrypt are verified at BCrypt cost, which differs from the PBKDF2 dummy, so admin-login response times can reveal whether an email belongs to an administrator. Hashes are not upgraded on login.
 
 `GET /api/v1/admin/me` with `Authorization: Bearer <accessToken>`
 
@@ -512,12 +524,14 @@ Users live in the `users` collection:
 |---|---|---|
 | `_id` | ObjectId | the token `sub` and the `id` returned by `/api/v1/admin/me` |
 | `email` | string | stored lowercase; unique index `uk_users_email` |
-| `passwordHash` | string | BCrypt (`$2a$`, `$2b$` or `$2y$`); never returned |
+| `fullName` | string | customers only; absent on hand-made admin documents |
+| `phone` | string | optional, customers only |
+| `passwordHash` | string | `{pbkdf2@SpringSecurity_v5_8}...` for registered customers; BCrypt (`$2a$`, `$2b$`, `$2y$` or `{bcrypt}...`) for hand-made admins; never returned |
 | `role` | string | `ADMIN` or `CUSTOMER` |
-| `active` | bool | `false` blocks login and every `/api/v1/admin/**` request |
+| `active` | bool | `false` blocks login and every `/api/v1/admin/**` and `/api/v1/account/**` request |
 | `createdAt`, `updatedAt` | date | not returned by the API |
 
-No endpoint creates users. Administrators are created by hand.
+Customers register themselves (see [Customer accounts](#customer-accounts)) and are always created with the role `CUSTOMER`. No endpoint creates administrators; they are created by hand.
 
 ### Creating the production admin
 
@@ -527,7 +541,7 @@ No endpoint creates users. Administrators are created by hand.
    htpasswd -nBC 12 "" | tr -d ':\n'
    ```
 
-   This prints a `$2y$12$...` hash, which the backend accepts. **Cost 12 is mandatory**: a login for an unknown email is checked against a fixed cost-12 dummy hash, so real admin hashes must use the same cost to keep response times indistinguishable. Do not store the plain password anywhere.
+   This prints a `$2y$12$...` hash, which the backend accepts (unprefixed BCrypt hashes are verified with BCrypt). Keep cost 12. A login for an unknown email is checked against a PBKDF2 dummy hash generated at startup, so the response time of an admin with a BCrypt hash can differ from that of an unknown email (see the known limitation under password hashing above). Do not store the plain password anywhere.
 
 2. Insert the document into the Atlas `users` collection by hand, with `mongosh` or Atlas Data Explorer:
 
@@ -598,6 +612,40 @@ Statuses and allowed transitions:
 | 409 | `ORDER_STATUS_TRANSITION_NOT_ALLOWED` | `status` is not in the order's allowed next statuses (including the same status and any move from a final status) |
 | 409 | `ORDER_CONFLICT` | `version` is not the stored version, or the order changed while the update was being written. Reload the details and try again. |
 
+## Customer accounts
+
+Customers register, sign in, read their profile and see the orders they placed while signed in. Past guest orders are not matched by email and are never linked to an account.
+
+`POST /api/v1/auth/customer/register`
+
+Request: `{ "fullName": "Dana Levi", "email": "dana@example.com", "password": "...", "phone": "+972 50-123-4567" }`. `fullName` is required, 2..100 characters. `email` is required, a valid address of at most 254 characters, and is stored stripped and lowercased. `password` is required, 8..128 characters, with no composition rules; it is stored only as a PBKDF2 hash (`{pbkdf2@SpringSecurity_v5_8}`, see the password hashing notes under [Admin authorization](#admin-authorization)). `phone` is optional (omit it or send `null`) and must match `^\+?[0-9 ()-]{7,20}$` when present. These are the same name, email and phone rules as the checkout contact.
+
+Response `201`: `{ "accessToken": "eyJ...", "tokenType": "Bearer", "expiresAt": "..." }`. The new account is active and signed in at once.
+
+| Status | `code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | Any invalid field; every invalid field is listed in `errors`. |
+| 409 | `EMAIL_ALREADY_REGISTERED` | An account (customer or administrator) already uses this email, compared case-insensitively. Also returned when two registrations for the same email race, through the unique index. |
+
+`POST /api/v1/auth/customer/login`
+
+Request `{ "email", "password" }` with the same rules as the admin login. Response `200` with the same token body. Errors: `400 VALIDATION_ERROR`; `401 INVALID_CREDENTIALS` with an identical body for an unknown email, a wrong password, an inactive account or an account that is not a `CUSTOMER` (administrators must use the admin login, and customers cannot use it); `429 TOO_MANY_LOGIN_ATTEMPTS` with `Retry-After` and `retryAfterSeconds`. Throttling, the dummy password check for unknown emails and the in-memory failure counter work exactly like the admin login and share its settings, but customer failures are counted separately from admin failures (prefix `customer:`).
+
+Customer tokens have the same claims as admin tokens (`roles: ["CUSTOMER"]`), are signed with the same `JWT_SECRET` and live for `CUSTOMER_TOKEN_TTL` (24 hours by default).
+
+Account endpoints, all with `Authorization: Bearer <customer access token>` and `Cache-Control: no-store`:
+
+- `GET /api/v1/account/me` returns `{ fullName, email, phone }`; `phone` is `null` when it was not given.
+- `GET /api/v1/account/orders?page=0&size=20` returns `{ items, page, size, totalItems, totalPages }`, the same page shape as the catalog. Each item is `{ orderNumber, createdAt, total: Money, itemCount, paymentStatus, fulfillmentStatus }`, where `itemCount` is the sum of the line quantities. Orders are sorted by `createdAt` descending, then `_id` descending. `page` and `size` follow `app.account.orders.pagination`; out-of-range or non-numeric values get `400 VALIDATION_ERROR`. A customer without orders gets `items: []`.
+- `GET /api/v1/account/orders/{orderNumber}` returns the same body as the guest `GET /api/v1/orders/{orderNumber}`, localized with `Accept-Language`. An unknown order number, an order of another customer and a guest order all get the identical `404 ORDER_NOT_FOUND`.
+
+| Status | `code` | When |
+|---|---|---|
+| 401 | `AUTHENTICATION_REQUIRED` | Missing, malformed, expired or tampered token, or a token whose account no longer exists or is inactive. Carries `WWW-Authenticate: Bearer`. |
+| 403 | `ACCESS_DENIED` | A valid token of an active account that is not a `CUSTOMER` (an administrator). |
+
+Revocation works like the admin one: on every request to `/api/v1/account/**` and on a `POST /api/v1/checkout/payments` that carries a token, `ActiveAccountAuthenticationService` loads the token's user and accepts it only while the user exists and is `active`; the granted role comes from the stored user, not from the `roles` claim. A deactivated customer's existing token therefore gets `401` immediately. Customer tokens sent to `/api/v1/admin/**` get `401 AUTHENTICATION_REQUIRED`, like any token of a user who is not an active administrator.
+
 ## Deployment (Render)
 
 Set these environment variables on the Render service:
@@ -610,6 +658,6 @@ Set these environment variables on the Render service:
 - `PAYMENT_PROVIDER`: set to `mock` in `application-prod.yaml` by explicit decision (simulated payments, nothing is charged); override it here when a real provider is added.
 - `PAYMENT_RETURN_BASE_URL`: required, the deployed frontend origin (for example `https://clothing-store-fe.onrender.com`); without it the app does not start.
 
-`I18N_SUPPORTED_LANGUAGES` and `I18N_FALLBACK_LANGUAGE` are optional (defaults `he,en,ar` and `en`), as are `JWT_ISSUER`, `ADMIN_TOKEN_TTL`, `LOGIN_MAX_FAILED_ATTEMPTS`, `LOGIN_LOCKOUT_WINDOW` and the checkout variables. `application-prod.yaml` sets `PAYMENT_PROVIDER: mock` on purpose: the deployed demo takes no real payments. Set `PAYMENT_PROVIDER` on Render to switch once a real adapter exists. Create the first administrator by hand (see [Creating the production admin](#creating-the-production-admin)). Before deploying the localized catalog, the Atlas data must be converted to the `{ en, he, ar }` format and every variant color must get a `code`; otherwise catalog and cart endpoints fail on the old documents.
+`I18N_SUPPORTED_LANGUAGES` and `I18N_FALLBACK_LANGUAGE` are optional (defaults `he,en,ar` and `en`), as are `JWT_ISSUER`, `ADMIN_TOKEN_TTL`, `CUSTOMER_TOKEN_TTL`, the `ACCOUNT_ORDERS_*` limits, `LOGIN_MAX_FAILED_ATTEMPTS`, `LOGIN_LOCKOUT_WINDOW` and the checkout variables. `application-prod.yaml` sets `PAYMENT_PROVIDER: mock` on purpose: the deployed demo takes no real payments. Set `PAYMENT_PROVIDER` on Render to switch once a real adapter exists. Create the first administrator by hand (see [Creating the production admin](#creating-the-production-admin)). Before deploying the localized catalog, the Atlas data must be converted to the `{ en, he, ar }` format and every variant color must get a `code`; otherwise catalog and cart endpoints fail on the old documents.
 
 `PORT` is provided by Render. The OS environment overrides the empty values in `application-prod.yaml`.

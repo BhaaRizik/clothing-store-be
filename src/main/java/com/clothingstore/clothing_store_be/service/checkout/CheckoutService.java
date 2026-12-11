@@ -91,7 +91,8 @@ public class CheckoutService {
         return checkoutMapper.toCheckoutQuoteResponse(checkoutQuote, storeProperties, locale, i18nProperties);
     }
 
-    public CheckoutPaymentResponse startCheckoutPayment(String cartId, StartCheckoutPaymentRequest request) {
+    public CheckoutPaymentResponse startCheckoutPayment(String cartId, StartCheckoutPaymentRequest request,
+            Optional<String> customerId) {
         PricedCart pricedCart = requireNonEmptyCart(cartId);
         FulfillmentMethod fulfillmentMethod = checkoutMapper.toFulfillmentMethod(request.fulfillmentMethod());
         CheckoutQuote checkoutQuote = buildQuote(pricedCart, fulfillmentMethod);
@@ -122,7 +123,7 @@ public class CheckoutService {
         OrderFulfillment fulfillment = new OrderFulfillment(fulfillmentMethod, deliveryAddress,
                 checkoutQuote.deliveryFee(), methodProperties.map(FulfillmentMethodProperties::instructions).orElse(null));
         CheckoutPayment checkoutPayment = checkoutPaymentRepository.insert(new CheckoutPayment(checkoutPaymentId,
-                pricedCart.id(), CheckoutPaymentStatus.PENDING, paymentGateway.providerName(),
+                pricedCart.id(), customerId.orElse(null), CheckoutPaymentStatus.PENDING, paymentGateway.providerName(),
                 paymentSession.providerPaymentId(), paymentSession.redirectUrl(),
                 guestAccessTokenService.hashAccessToken(accessToken), checkoutMapper.toOrderContact(request.contact()),
                 fulfillment, checkoutMapper.toOrderItems(checkoutQuote.items()), checkoutQuote.subtotal(),

@@ -47,7 +47,7 @@ public final class AdminOrderTestDocuments {
                         new ProductImage("/img/scarf-red.svg", Map.of("en", "Red scarf"), "red"),
                         "ONE", new ProductColor("red", Map.of("en", "Red"), "#FF0000"), 1,
                         new BigDecimal("20.00"), new BigDecimal("20.00")));
-        return new Order(null, orderNumber, "checkout-" + UUID.randomUUID(),
+        return new Order(null, orderNumber, "checkout-" + UUID.randomUUID(), null,
                 new OrderContact("Dana Levi", "dana@example.test", "+972501234567"), fulfillment, items,
                 orderTotal.subtract(deliveryFee), new BigDecimal("0.00"), deliveryFee, orderTotal, "ILS",
                 OrderPaymentStatus.PAID, status, "mock", "mock-payment-" + orderNumber, "secret-access-token-hash",

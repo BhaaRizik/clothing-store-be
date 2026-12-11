@@ -18,6 +18,7 @@ import java.util.List;
 public record CheckoutPayment(
         @Id String id,
         String cartId,
+        @Field(targetType = FieldType.OBJECT_ID) String customerId,
         CheckoutPaymentStatus status,
         String provider,
         @Indexed(name = "uk_checkout_payments_provider_payment_id", unique = true) String providerPaymentId,

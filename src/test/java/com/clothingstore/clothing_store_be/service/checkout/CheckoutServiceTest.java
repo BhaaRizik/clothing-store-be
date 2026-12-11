@@ -196,7 +196,7 @@ class CheckoutServiceTest {
 
         assertThatThrownBy(() -> checkoutService.quoteCheckout(CART_ID, new CheckoutQuoteRequest("PICKUP"), Locale.ENGLISH))
                 .isInstanceOf(CartEmptyException.class);
-        assertThatThrownBy(() -> checkoutService.startCheckoutPayment(CART_ID, deliveryRequest("30.00")))
+        assertThatThrownBy(() -> checkoutService.startCheckoutPayment(CART_ID, deliveryRequest("30.00"), Optional.empty()))
                 .isInstanceOf(CartEmptyException.class);
         verifyNoInteractions(paymentGateway, checkoutPaymentRepository);
     }
@@ -206,7 +206,7 @@ class CheckoutServiceTest {
         givenCart(pricedItem("650000000000000000000c01", 2, "39.90", CartItemStatus.AVAILABLE),
                 pricedItem("650000000000000000000c02", 1, "10.00", CartItemStatus.UNAVAILABLE));
 
-        assertThatThrownBy(() -> checkoutService.startCheckoutPayment(CART_ID, deliveryRequest("109.80")))
+        assertThatThrownBy(() -> checkoutService.startCheckoutPayment(CART_ID, deliveryRequest("109.80"), Optional.empty()))
                 .isInstanceOfSatisfying(CheckoutItemsUnavailableException.class, exception ->
                         assertThat(exception.getProblemProperties().get("items")).isEqualTo(List.of(
                                 new UnavailableCheckoutItemResponse("650000000000000000000c02",
@@ -218,11 +218,27 @@ class CheckoutServiceTest {
     void paymentIsRefusedWhenTheExpectedTotalDiffers() {
         givenCart(pricedItem("650000000000000000000c01", 2, "39.90", CartItemStatus.AVAILABLE));
 
-        assertThatThrownBy(() -> checkoutService.startCheckoutPayment(CART_ID, deliveryRequest("79.80")))
+        assertThatThrownBy(() -> checkoutService.startCheckoutPayment(CART_ID, deliveryRequest("79.80"), Optional.empty()))
                 .isInstanceOfSatisfying(CheckoutTotalChangedException.class, exception ->
                         assertThat(exception.getProblemProperties().get("total"))
                                 .isEqualTo(new Money("109.80", "ILS")));
         verifyNoInteractions(paymentGateway, checkoutPaymentRepository);
+    }
+
+    @Test
+    void signedInCheckoutLinksThePaymentToTheCustomer() {
+        givenCart(pricedItem("650000000000000000000c01", 2, "39.90", CartItemStatus.AVAILABLE));
+        when(paymentGateway.providerName()).thenReturn("mock");
+        when(paymentGateway.createPayment(any(PaymentRequest.class))).thenReturn(new PaymentSession("mock_abc", "url"));
+        when(checkoutPaymentRepository.insert(any(CheckoutPayment.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        checkoutService.startCheckoutPayment(CART_ID, deliveryRequest("109.80"), Optional.of("650000000000000000000002"));
+
+        ArgumentCaptor<CheckoutPayment> saved = ArgumentCaptor.forClass(CheckoutPayment.class);
+        verify(checkoutPaymentRepository).insert(saved.capture());
+        assertThat(saved.getValue().customerId()).isEqualTo("650000000000000000000002");
+        assertThat(saved.getValue().contact().email()).isEqualTo("dana@example.com");
     }
 
     @Test
@@ -234,7 +250,7 @@ class CheckoutServiceTest {
         when(checkoutPaymentRepository.insert(any(CheckoutPayment.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        CheckoutPaymentResponse response = checkoutService.startCheckoutPayment(CART_ID, deliveryRequest("109.80"));
+        CheckoutPaymentResponse response = checkoutService.startCheckoutPayment(CART_ID, deliveryRequest("109.80"), Optional.empty());
 
         ArgumentCaptor<PaymentRequest> paymentRequest = ArgumentCaptor.forClass(PaymentRequest.class);
         verify(paymentGateway).createPayment(paymentRequest.capture());
@@ -254,6 +270,7 @@ class CheckoutServiceTest {
         assertThat(payment.status()).isEqualTo(CheckoutPaymentStatus.PENDING);
         assertThat(payment.providerPaymentId()).isEqualTo("mock_abc");
         assertThat(payment.cartId()).isEqualTo(CART_ID);
+        assertThat(payment.customerId()).isNull();
         assertThat(payment.total()).isEqualByComparingTo("109.80");
         assertThat(payment.fulfillment().address().city()).isEqualTo("Haifa");
         assertThat(payment.fulfillment().fee()).isEqualByComparingTo("30.00");
@@ -275,7 +292,8 @@ class CheckoutServiceTest {
 
         checkoutService.startCheckoutPayment(CART_ID, new StartCheckoutPaymentRequest(
                 new CheckoutContactRequest("Dana Levi", "dana@example.com", "0501234567"), "PICKUP",
-                new CheckoutAddressRequest("Haifa", "Herzl", "12", null, null, null), new MoneyRequest("39.90", "ILS")));
+                new CheckoutAddressRequest("Haifa", "Herzl", "12", null, null, null), new MoneyRequest("39.90", "ILS")),
+                Optional.empty());
 
         ArgumentCaptor<CheckoutPayment> saved = ArgumentCaptor.forClass(CheckoutPayment.class);
         verify(checkoutPaymentRepository).insert(saved.capture());
@@ -284,7 +302,7 @@ class CheckoutServiceTest {
     }
 
     private CheckoutPayment storedPayment(CheckoutPaymentStatus status, Instant expiresAt, String accessToken) {
-        return new CheckoutPayment(PAYMENT_ID, CART_ID, status, "mock", "mock_abc", "url",
+        return new CheckoutPayment(PAYMENT_ID, CART_ID, null, status, "mock", "mock_abc", "url",
                 guestAccessTokenService.hashAccessToken(accessToken), null, null, List.of(), BigDecimal.ONE,
                 BigDecimal.ZERO, BigDecimal.ONE, "ILS", expiresAt,
                 status == CheckoutPaymentStatus.SUCCEEDED ? "670000000000000000000d01" : null,

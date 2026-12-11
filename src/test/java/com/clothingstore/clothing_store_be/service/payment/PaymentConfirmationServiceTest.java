@@ -98,7 +98,7 @@ class PaymentConfirmationServiceTest {
     }
 
     private static CheckoutPayment payment(CheckoutPaymentStatus status) {
-        return new CheckoutPayment(PAYMENT_ID, CART_ID, status, "mock", PROVIDER_PAYMENT_ID, "redirect", "hash",
+        return new CheckoutPayment(PAYMENT_ID, CART_ID, null, status, "mock", PROVIDER_PAYMENT_ID, "redirect", "hash",
                 new OrderContact("Dana Levi", "dana@example.com", "0501234567"),
                 new OrderFulfillment(FulfillmentMethod.PICKUP, null, new BigDecimal("0.00"), Map.of()),
                 List.of(SHIRT, JEANS), new BigDecimal("120.00"), new BigDecimal("0.00"), new BigDecimal("120.00"), "ILS",
@@ -106,7 +106,7 @@ class PaymentConfirmationServiceTest {
     }
 
     private static Order order() {
-        return new Order("670000000000000000000d01", "CS-20261204-ABCDEF", PAYMENT_ID, null, null, List.of(SHIRT, JEANS),
+        return new Order("670000000000000000000d01", "CS-20261204-ABCDEF", PAYMENT_ID, null, null, null, List.of(SHIRT, JEANS),
                 new BigDecimal("120.00"), new BigDecimal("0.00"), new BigDecimal("0.00"), new BigDecimal("120.00"), "ILS",
                 OrderPaymentStatus.PAID, null, "mock", PROVIDER_PAYMENT_ID, "order-hash", NOW, NOW, 0L);
     }

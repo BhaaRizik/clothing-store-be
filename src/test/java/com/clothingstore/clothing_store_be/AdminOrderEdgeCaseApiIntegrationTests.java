@@ -119,8 +119,8 @@ class AdminOrderEdgeCaseApiIntegrationTests {
     }
 
     private void saveAdminWith(UserRole role, boolean active) {
-        userRepository.save(new User(admin.id(), admin.email(), admin.passwordHash(), role, active, admin.createdAt(),
-                Instant.now()));
+        userRepository.save(new User(admin.id(), admin.email(), admin.fullName(), admin.phone(), admin.passwordHash(),
+                role, active, admin.createdAt(), Instant.now()));
     }
 
     @Test

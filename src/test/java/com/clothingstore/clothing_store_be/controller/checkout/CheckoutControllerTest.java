@@ -33,13 +33,17 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.security.Principal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -163,7 +167,7 @@ class CheckoutControllerTest {
 
     @Test
     void startPaymentReturns201WithLocationAndToken() throws Exception {
-        when(checkoutService.startCheckoutPayment(anyString(), any(StartCheckoutPaymentRequest.class)))
+        when(checkoutService.startCheckoutPayment(anyString(), any(StartCheckoutPaymentRequest.class), any()))
                 .thenReturn(new CheckoutPaymentResponse(PAYMENT_ID, "secret-token", ClientPaymentStatus.PENDING,
                         "http://localhost:5173/checkout/mock-payment/mock_abc", Instant.parse("2026-12-04T10:30:00Z")));
 
@@ -180,7 +184,7 @@ class CheckoutControllerTest {
 
     @Test
     void pickupPaymentDoesNotNeedAnAddress() throws Exception {
-        when(checkoutService.startCheckoutPayment(anyString(), any(StartCheckoutPaymentRequest.class)))
+        when(checkoutService.startCheckoutPayment(anyString(), any(StartCheckoutPaymentRequest.class), any()))
                 .thenReturn(new CheckoutPaymentResponse(PAYMENT_ID, "t", ClientPaymentStatus.PENDING, "u", Instant.EPOCH));
 
         postPayment("""
@@ -220,7 +224,7 @@ class CheckoutControllerTest {
 
     @Test
     void unavailableItemsConflictCarriesTheItems() throws Exception {
-        when(checkoutService.startCheckoutPayment(anyString(), any(StartCheckoutPaymentRequest.class)))
+        when(checkoutService.startCheckoutPayment(anyString(), any(StartCheckoutPaymentRequest.class), any()))
                 .thenThrow(new CheckoutItemsUnavailableException(List.of(
                         new UnavailableCheckoutItemResponse(VARIANT_ID, CartItemStatus.INSUFFICIENT_STOCK))));
 
@@ -233,7 +237,7 @@ class CheckoutControllerTest {
 
     @Test
     void changedTotalConflictCarriesTheCurrentTotal() throws Exception {
-        when(checkoutService.startCheckoutPayment(anyString(), any(StartCheckoutPaymentRequest.class)))
+        when(checkoutService.startCheckoutPayment(anyString(), any(StartCheckoutPaymentRequest.class), any()))
                 .thenThrow(new CheckoutTotalChangedException(new Money("119.80", "ILS")));
 
         ResultActions result = postPayment(VALID_PAYMENT_BODY);
@@ -265,5 +269,22 @@ class CheckoutControllerTest {
         ResultActions missingToken = mockMvc.perform(get("/api/v1/checkout/payments/" + PAYMENT_ID));
         expectProblem(missingToken, 400, "VALIDATION_ERROR");
         missingToken.andExpect(jsonPath("$.errors[0].field").value("X-Checkout-Token"));
+    }
+
+    @Test
+    void signedInCustomerIsPassedToTheServiceAndGuestsAreNot() throws Exception {
+        when(checkoutService.startCheckoutPayment(anyString(), any(StartCheckoutPaymentRequest.class), any()))
+                .thenReturn(new CheckoutPaymentResponse(PAYMENT_ID, "t", ClientPaymentStatus.PENDING, "u", Instant.EPOCH));
+        Principal signedInCustomer = () -> "650000000000000000000002";
+
+        mockMvc.perform(post("/api/v1/checkout/payments").header("X-Cart-Id", CART_ID).principal(signedInCustomer)
+                        .contentType(MediaType.APPLICATION_JSON).content(VALID_PAYMENT_BODY))
+                .andExpect(status().isCreated());
+        postPayment(VALID_PAYMENT_BODY).andExpect(status().isCreated());
+
+        verify(checkoutService).startCheckoutPayment(eq(CART_ID), any(StartCheckoutPaymentRequest.class),
+                eq(Optional.of("650000000000000000000002")));
+        verify(checkoutService).startCheckoutPayment(eq(CART_ID), any(StartCheckoutPaymentRequest.class),
+                eq(Optional.empty()));
     }
 }

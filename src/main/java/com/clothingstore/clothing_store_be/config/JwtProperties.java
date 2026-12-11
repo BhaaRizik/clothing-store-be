@@ -19,5 +19,6 @@ public record JwtProperties(
         String secret,
         @NotBlank String issuer,
         @NotNull @DurationMin(seconds = ValidationConstants.MIN_SECURITY_DURATION_SECONDS) Duration accessTokenTtl,
+        @NotNull @DurationMin(seconds = ValidationConstants.MIN_SECURITY_DURATION_SECONDS) Duration customerAccessTokenTtl,
         @NotNull @DurationMin(seconds = ValidationConstants.MIN_CLOCK_SKEW_SECONDS) Duration clockSkew) {
 }

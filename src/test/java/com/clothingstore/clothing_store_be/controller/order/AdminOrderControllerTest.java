@@ -15,6 +15,7 @@ import com.clothingstore.clothing_store_be.exception.order.OrderStatusTransition
 import com.clothingstore.clothing_store_be.model.order.FulfillmentMethod;
 import com.clothingstore.clothing_store_be.model.order.OrderFulfillmentStatus;
 import com.clothingstore.clothing_store_be.model.order.OrderPaymentStatus;
+import com.clothingstore.clothing_store_be.service.auth.ActiveAccountAuthenticationService;
 import com.clothingstore.clothing_store_be.service.auth.ActiveAdminAuthenticationService;
 import com.clothingstore.clothing_store_be.service.order.AdminOrderService;
 import org.junit.jupiter.api.Test;
@@ -76,6 +77,9 @@ class AdminOrderControllerTest {
 
     @MockitoBean
     private ActiveAdminAuthenticationService activeAdminAuthenticationService;
+
+    @MockitoBean
+    private ActiveAccountAuthenticationService activeAccountAuthenticationService;
 
     private static RequestPostProcessor admin() {
         return jwt().jwt(token -> token.subject(ADMIN_ID)).authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));

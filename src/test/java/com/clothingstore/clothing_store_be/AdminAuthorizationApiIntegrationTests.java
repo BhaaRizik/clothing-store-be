@@ -70,7 +70,7 @@ class AdminAuthorizationApiIntegrationTests {
 
     private User saveUser(String email, UserRole role, boolean active) {
         Instant now = Instant.now();
-        return userRepository.save(new User(null, email, FAST_ENCODER.encode(ADMIN_PASSWORD), role, active, now, now));
+        return userRepository.save(new User(null, email, null, null, FAST_ENCODER.encode(ADMIN_PASSWORD), role, active, now, now));
     }
 
     private CartApiTestResponse login(String email, String password) {
@@ -203,7 +203,7 @@ class AdminAuthorizationApiIntegrationTests {
                         + Instant.now().plus(Duration.ofDays(30)).getEpochSecond() + "}").getBytes(StandardCharsets.UTF_8));
         String tamperedToken = parts[0] + "." + forgedPayload + "." + parts[2];
         JwtEncoder foreignEncoder = new JwtConfig(new JwtProperties("a-completely-different-secret-of-32-bytes",
-                ISSUER, Duration.ofHours(1), Duration.ofSeconds(60))).jwtEncoder();
+                ISSUER, Duration.ofHours(1), Duration.ofHours(24), Duration.ofSeconds(60))).jwtEncoder();
         String wrongKeyToken = validTokenFrom(foreignEncoder, admin.id());
         Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
         String wrongIssuerToken = token(jwtEncoder, admin.id(), List.of("ADMIN"), "someone-else", now, now.plusSeconds(600));
@@ -243,7 +243,7 @@ class AdminAuthorizationApiIntegrationTests {
         String deletedToken = validToken(deleted.id(), List.of("ADMIN"));
         String deactivatedToken = validToken(deactivated.id(), List.of("ADMIN"));
         userRepository.deleteById(deleted.id());
-        userRepository.save(new User(deactivated.id(), deactivated.email(), deactivated.passwordHash(), UserRole.ADMIN,
+        userRepository.save(new User(deactivated.id(), deactivated.email(), null, null, deactivated.passwordHash(), UserRole.ADMIN,
                 false, deactivated.createdAt(), Instant.now()));
 
         CartApiTestResponse deletedResponse = getMe("Authorization", "Bearer " + deletedToken);

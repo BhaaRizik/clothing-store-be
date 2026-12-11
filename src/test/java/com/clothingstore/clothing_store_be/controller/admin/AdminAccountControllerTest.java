@@ -3,6 +3,7 @@ package com.clothingstore.clothing_store_be.controller.admin;
 import com.clothingstore.clothing_store_be.config.SecurityConfig;
 import com.clothingstore.clothing_store_be.dto.admin.AdminProfileResponse;
 import com.clothingstore.clothing_store_be.service.admin.AdminAccountService;
+import com.clothingstore.clothing_store_be.service.auth.ActiveAccountAuthenticationService;
 import com.clothingstore.clothing_store_be.service.auth.ActiveAdminAuthenticationService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,6 +42,9 @@ class AdminAccountControllerTest {
 
     @MockitoBean
     private ActiveAdminAuthenticationService activeAdminAuthenticationService;
+
+    @MockitoBean
+    private ActiveAccountAuthenticationService activeAccountAuthenticationService;
 
     @Test
     void returnsTheProfileForAnAdminToken() throws Exception {

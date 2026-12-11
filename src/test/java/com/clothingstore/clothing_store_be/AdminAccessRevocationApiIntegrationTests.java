@@ -74,7 +74,7 @@ class AdminAccessRevocationApiIntegrationTests {
     }
 
     private User saveWith(User user, UserRole role, boolean active) {
-        return userRepository.save(new User(user.id(), user.email(), user.passwordHash(), role, active, user.createdAt(),
+        return userRepository.save(new User(user.id(), user.email(), null, null, user.passwordHash(), role, active, user.createdAt(),
                 Instant.now()));
     }
 
@@ -175,7 +175,7 @@ class AdminAccessRevocationApiIntegrationTests {
     void tokenSignedWithAnotherSecretGets401EvenForAnActiveAdmin() {
         User admin = activeAdmin();
         JwtEncoder rotatedSecretEncoder = new JwtConfig(new JwtProperties("a-rotated-jwt-secret-of-at-least-32-bytes",
-                ISSUER, Duration.ofHours(1), Duration.ofSeconds(60))).jwtEncoder();
+                ISSUER, Duration.ofHours(1), Duration.ofHours(24), Duration.ofSeconds(60))).jwtEncoder();
         AdminApiTestFixtures rotatedSecretFixtures = new AdminApiTestFixtures(port, userRepository, rotatedSecretEncoder);
 
         assertAuthenticationRequired(fixtures.getMeWithToken(rotatedSecretFixtures.validToken(admin.id(),

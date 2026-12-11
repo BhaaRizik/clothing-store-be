@@ -22,6 +22,12 @@ app:
       default-page-size: 20
     slug:
       max-length: 200
+  account:
+    orders:
+      pagination:
+        max-page: ${ACCOUNT_ORDERS_MAX_PAGE:10000}
+        max-page-size: ${ACCOUNT_ORDERS_MAX_PAGE_SIZE:50}
+        default-page-size: ${ACCOUNT_ORDERS_DEFAULT_PAGE_SIZE:20}
   cart:
     max-item-quantity: ${CART_MAX_ITEM_QUANTITY:10}
     inactive-cart-expiry: ${CART_INACTIVE_EXPIRY:30d}
@@ -51,6 +57,7 @@ app:
       secret: ${JWT_SECRET}
       issuer: ${JWT_ISSUER:clothing-store-be}
       access-token-ttl: ${ADMIN_TOKEN_TTL:2h}
+      customer-access-token-ttl: ${CUSTOMER_TOKEN_TTL:24h}
       clock-skew: ${JWT_CLOCK_SKEW:60s}
     login:
       max-failed-attempts: ${LOGIN_MAX_FAILED_ATTEMPTS:5}

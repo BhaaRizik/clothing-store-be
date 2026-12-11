@@ -1,7 +1,7 @@
 package com.clothingstore.clothing_store_be.service.auth;
 
 import com.clothingstore.clothing_store_be.exception.auth.AdminAccessRevokedException;
-import com.clothingstore.clothing_store_be.mapper.auth.AdminAuthenticationMapper;
+import com.clothingstore.clothing_store_be.mapper.auth.UserAuthenticationMapper;
 import com.clothingstore.clothing_store_be.service.admin.AdminAccountService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -13,11 +13,11 @@ import org.springframework.stereotype.Service;
 public class ActiveAdminAuthenticationService {
 
     private final AdminAccountService adminAccountService;
-    private final AdminAuthenticationMapper adminAuthenticationMapper;
+    private final UserAuthenticationMapper userAuthenticationMapper;
 
     public JwtAuthenticationToken authenticateActiveAdmin(Jwt accessToken) {
         return adminAccountService.findActiveAdmin(accessToken.getSubject())
-                .map(activeAdmin -> adminAuthenticationMapper.toAdminAuthentication(accessToken, activeAdmin))
+                .map(activeAdmin -> userAuthenticationMapper.toUserAuthentication(accessToken, activeAdmin))
                 .orElseThrow(AdminAccessRevokedException::new);
     }
 }

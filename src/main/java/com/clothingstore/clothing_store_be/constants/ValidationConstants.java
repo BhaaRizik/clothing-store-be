@@ -42,6 +42,8 @@ public final class ValidationConstants {
     public static final String EMAIL_LENGTH_MESSAGE = "must be at most 254 characters";
     public static final String PASSWORD_REQUIRED_MESSAGE = "must not be blank";
     public static final String PASSWORD_LENGTH_MESSAGE = "must be at most 128 characters";
+    public static final int MIN_NEW_PASSWORD_LENGTH = 8;
+    public static final String NEW_PASSWORD_LENGTH_MESSAGE = "must be between 8 and 128 characters";
     public static final long MIN_SECURITY_DURATION_SECONDS = 1;
     public static final long MIN_CLOCK_SKEW_SECONDS = 0;
     public static final String JWT_SECRET_LENGTH_MESSAGE = "must be at least 32 characters long";

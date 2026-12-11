@@ -1,11 +1,11 @@
 package com.clothingstore.clothing_store_be.service.auth;
 
-import com.clothingstore.clothing_store_be.constants.SecurityConstants;
 import com.clothingstore.clothing_store_be.dto.auth.AdminLoginRequest;
 import com.clothingstore.clothing_store_be.dto.auth.AdminLoginResponse;
 import com.clothingstore.clothing_store_be.exception.auth.InvalidCredentialsException;
 import com.clothingstore.clothing_store_be.exception.auth.TooManyLoginAttemptsException;
 import com.clothingstore.clothing_store_be.mapper.auth.AdminTokenMapperImpl;
+import com.clothingstore.clothing_store_be.model.auth.DummyPasswordHash;
 import com.clothingstore.clothing_store_be.model.user.User;
 import com.clothingstore.clothing_store_be.model.user.UserRole;
 import com.clothingstore.clothing_store_be.repository.user.UserRepository;
@@ -35,6 +35,9 @@ import static org.mockito.Mockito.when;
 class AdminAuthServiceTest {
 
     private static final String EMAIL = "admin@example.test";
+    private static final String LOGIN_ATTEMPT_KEY = "admin:" + EMAIL;
+    private static final DummyPasswordHash DUMMY_PASSWORD_HASH =
+            new DummyPasswordHash("{pbkdf2@SpringSecurity_v5_8}startup-generated-dummy-hash");
     private static final String PASSWORD = "correct-password";
     private static final String HASH = "$2y$12$storedhash";
     private static final Instant EXPIRES_AT = Instant.parse("2026-03-01T12:00:00Z");
@@ -49,18 +52,18 @@ class AdminAuthServiceTest {
     private LoginAttemptService loginAttemptService;
 
     @Mock
-    private AdminTokenService adminTokenService;
+    private AccessTokenService accessTokenService;
 
     private AdminAuthService adminAuthService;
 
     @BeforeEach
     void createService() {
-        adminAuthService = new AdminAuthService(userRepository, passwordEncoder, loginAttemptService, adminTokenService,
-                new AdminTokenMapperImpl());
+        adminAuthService = new AdminAuthService(userRepository, passwordEncoder, DUMMY_PASSWORD_HASH, loginAttemptService,
+                accessTokenService, new AdminTokenMapperImpl());
     }
 
     private static User user(UserRole role, boolean active) {
-        return new User("650000000000000000000001", EMAIL, HASH, role, active, Instant.EPOCH, Instant.EPOCH);
+        return new User("650000000000000000000001", EMAIL, null, null, HASH, role, active, Instant.EPOCH, Instant.EPOCH);
     }
 
     private static Jwt token() {
@@ -73,13 +76,13 @@ class AdminAuthServiceTest {
         User admin = user(UserRole.ADMIN, true);
         when(userRepository.findByEmailAndActiveTrueAndRole(EMAIL, UserRole.ADMIN)).thenReturn(Optional.of(admin));
         when(passwordEncoder.matches(PASSWORD, HASH)).thenReturn(true);
-        when(adminTokenService.issueAdminAccessToken(admin)).thenReturn(token());
+        when(accessTokenService.issueAdminAccessToken(admin)).thenReturn(token());
 
         AdminLoginResponse response = adminAuthService.loginAdmin(new AdminLoginRequest(EMAIL, PASSWORD));
 
         assertThat(response).isEqualTo(new AdminLoginResponse("header.payload.signature", "Bearer", EXPIRES_AT));
-        verify(loginAttemptService).reserveLoginAttempt(EMAIL);
-        verify(loginAttemptService).resetFailedLogins(EMAIL);
+        verify(loginAttemptService).reserveLoginAttempt(LOGIN_ATTEMPT_KEY);
+        verify(loginAttemptService).resetFailedLogins(LOGIN_ATTEMPT_KEY);
     }
 
     @Test
@@ -87,11 +90,11 @@ class AdminAuthServiceTest {
         User admin = user(UserRole.ADMIN, true);
         when(userRepository.findByEmailAndActiveTrueAndRole(EMAIL, UserRole.ADMIN)).thenReturn(Optional.of(admin));
         when(passwordEncoder.matches(PASSWORD, HASH)).thenReturn(true);
-        when(adminTokenService.issueAdminAccessToken(admin)).thenReturn(token());
+        when(accessTokenService.issueAdminAccessToken(admin)).thenReturn(token());
 
         adminAuthService.loginAdmin(new AdminLoginRequest("Admin@Example.TEST", PASSWORD));
 
-        verify(loginAttemptService).reserveLoginAttempt(EMAIL);
+        verify(loginAttemptService).reserveLoginAttempt(LOGIN_ATTEMPT_KEY);
         verify(userRepository).findByEmailAndActiveTrueAndRole(EMAIL, UserRole.ADMIN);
     }
 
@@ -102,10 +105,10 @@ class AdminAuthServiceTest {
         assertThatThrownBy(() -> adminAuthService.loginAdmin(new AdminLoginRequest(EMAIL, PASSWORD)))
                 .isInstanceOf(InvalidCredentialsException.class);
 
-        verify(passwordEncoder).matches(PASSWORD, SecurityConstants.DUMMY_PASSWORD_HASH);
-        verify(loginAttemptService).reserveLoginAttempt(EMAIL);
+        verify(passwordEncoder).matches(PASSWORD, DUMMY_PASSWORD_HASH.passwordHash());
+        verify(loginAttemptService).reserveLoginAttempt(LOGIN_ATTEMPT_KEY);
         verify(loginAttemptService, never()).resetFailedLogins(anyString());
-        verifyNoInteractions(adminTokenService);
+        verifyNoInteractions(accessTokenService);
     }
 
     @Test
@@ -116,9 +119,9 @@ class AdminAuthServiceTest {
         assertThatThrownBy(() -> adminAuthService.loginAdmin(new AdminLoginRequest(EMAIL, PASSWORD)))
                 .isInstanceOf(InvalidCredentialsException.class);
 
-        verify(loginAttemptService).reserveLoginAttempt(EMAIL);
+        verify(loginAttemptService).reserveLoginAttempt(LOGIN_ATTEMPT_KEY);
         verify(loginAttemptService, never()).resetFailedLogins(anyString());
-        verifyNoInteractions(adminTokenService);
+        verifyNoInteractions(accessTokenService);
     }
 
     @Test
@@ -128,10 +131,10 @@ class AdminAuthServiceTest {
         assertThatThrownBy(() -> adminAuthService.loginAdmin(new AdminLoginRequest(EMAIL, PASSWORD)))
                 .isInstanceOf(InvalidCredentialsException.class);
 
-        verify(passwordEncoder).matches(PASSWORD, SecurityConstants.DUMMY_PASSWORD_HASH);
-        verify(loginAttemptService).reserveLoginAttempt(EMAIL);
+        verify(passwordEncoder).matches(PASSWORD, DUMMY_PASSWORD_HASH.passwordHash());
+        verify(loginAttemptService).reserveLoginAttempt(LOGIN_ATTEMPT_KEY);
         verify(loginAttemptService, never()).resetFailedLogins(anyString());
-        verifyNoInteractions(adminTokenService);
+        verifyNoInteractions(accessTokenService);
     }
 
     @Test
@@ -142,20 +145,20 @@ class AdminAuthServiceTest {
                 .isInstanceOf(InvalidCredentialsException.class)
                 .hasMessage("The email or password is incorrect.");
 
-        verify(passwordEncoder).matches(PASSWORD, SecurityConstants.DUMMY_PASSWORD_HASH);
-        verify(loginAttemptService).reserveLoginAttempt(EMAIL);
+        verify(passwordEncoder).matches(PASSWORD, DUMMY_PASSWORD_HASH.passwordHash());
+        verify(loginAttemptService).reserveLoginAttempt(LOGIN_ATTEMPT_KEY);
         verify(loginAttemptService, never()).resetFailedLogins(anyString());
-        verifyNoInteractions(adminTokenService);
+        verifyNoInteractions(accessTokenService);
     }
 
     @Test
     void lockedOutEmailIsRejectedBeforeAnyLookupEvenWithTheCorrectPassword() {
-        doThrow(new TooManyLoginAttemptsException(120)).when(loginAttemptService).reserveLoginAttempt(EMAIL);
+        doThrow(new TooManyLoginAttemptsException(120)).when(loginAttemptService).reserveLoginAttempt(LOGIN_ATTEMPT_KEY);
 
         assertThatThrownBy(() -> adminAuthService.loginAdmin(new AdminLoginRequest(EMAIL, PASSWORD)))
                 .isInstanceOf(TooManyLoginAttemptsException.class);
 
-        verifyNoInteractions(userRepository, passwordEncoder, adminTokenService);
+        verifyNoInteractions(userRepository, passwordEncoder, accessTokenService);
         verify(loginAttemptService, never()).resetFailedLogins(any());
     }
 }

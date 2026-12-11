@@ -39,7 +39,7 @@ class AdminAccountServiceTest {
     }
 
     private static User user(UserRole role, boolean active) {
-        return new User(USER_ID, "admin@example.test", "$2y$12$hash", role, active, Instant.EPOCH, Instant.EPOCH);
+        return new User(USER_ID, "admin@example.test", null, null, "$2y$12$hash", role, active, Instant.EPOCH, Instant.EPOCH);
     }
 
     @Test

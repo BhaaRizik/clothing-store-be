@@ -7,6 +7,7 @@ import com.clothingstore.clothing_store_be.dto.auth.AdminLoginResponse;
 import com.clothingstore.clothing_store_be.exception.auth.InvalidCredentialsException;
 import com.clothingstore.clothing_store_be.exception.auth.TooManyLoginAttemptsException;
 import com.clothingstore.clothing_store_be.mapper.auth.AdminTokenMapper;
+import com.clothingstore.clothing_store_be.model.auth.DummyPasswordHash;
 import com.clothingstore.clothing_store_be.model.user.User;
 import com.clothingstore.clothing_store_be.model.user.UserRole;
 import com.clothingstore.clothing_store_be.repository.user.UserRepository;
@@ -25,29 +26,31 @@ public class AdminAuthService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final DummyPasswordHash dummyPasswordHash;
     private final LoginAttemptService loginAttemptService;
-    private final AdminTokenService adminTokenService;
+    private final AccessTokenService accessTokenService;
     private final AdminTokenMapper adminTokenMapper;
 
     public AdminLoginResponse loginAdmin(AdminLoginRequest loginRequest) {
         String normalizedEmail = normalizeEmail(loginRequest.email());
-        reserveLoginAttempt(normalizedEmail);
+        String loginAttemptKey = SecurityConstants.ADMIN_LOGIN_ATTEMPT_PREFIX + normalizedEmail;
+        reserveLoginAttempt(loginAttemptKey);
         Optional<User> activeAdmin = userRepository.findByEmailAndActiveTrueAndRole(normalizedEmail, UserRole.ADMIN);
-        String passwordHash = activeAdmin.map(User::passwordHash).orElse(SecurityConstants.DUMMY_PASSWORD_HASH);
+        String passwordHash = activeAdmin.map(User::passwordHash).orElse(dummyPasswordHash.passwordHash());
         boolean passwordMatches = passwordEncoder.matches(loginRequest.password(), passwordHash);
         Optional<User> authenticatedAdmin = activeAdmin.filter(candidate -> passwordMatches);
         if (authenticatedAdmin.isEmpty()) {
             log.warn(LogMessages.ADMIN_LOGIN_FAILED);
             throw new InvalidCredentialsException();
         }
-        loginAttemptService.resetFailedLogins(normalizedEmail);
+        loginAttemptService.resetFailedLogins(loginAttemptKey);
         log.info(LogMessages.ADMIN_LOGIN_SUCCEEDED);
-        return adminTokenMapper.toAdminLoginResponse(adminTokenService.issueAdminAccessToken(authenticatedAdmin.get()));
+        return adminTokenMapper.toAdminLoginResponse(accessTokenService.issueAdminAccessToken(authenticatedAdmin.get()));
     }
 
-    private void reserveLoginAttempt(String normalizedEmail) {
+    private void reserveLoginAttempt(String loginAttemptKey) {
         try {
-            loginAttemptService.reserveLoginAttempt(normalizedEmail);
+            loginAttemptService.reserveLoginAttempt(loginAttemptKey);
         } catch (TooManyLoginAttemptsException exception) {
             log.warn(LogMessages.ADMIN_LOGIN_THROTTLED);
             throw exception;

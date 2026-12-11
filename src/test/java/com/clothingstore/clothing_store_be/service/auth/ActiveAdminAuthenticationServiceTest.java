@@ -1,7 +1,7 @@
 package com.clothingstore.clothing_store_be.service.auth;
 
 import com.clothingstore.clothing_store_be.exception.auth.AdminAccessRevokedException;
-import com.clothingstore.clothing_store_be.mapper.auth.AdminAuthenticationMapperImpl;
+import com.clothingstore.clothing_store_be.mapper.auth.UserAuthenticationMapperImpl;
 import com.clothingstore.clothing_store_be.model.user.User;
 import com.clothingstore.clothing_store_be.model.user.UserRole;
 import com.clothingstore.clothing_store_be.service.admin.AdminAccountService;
@@ -37,7 +37,7 @@ class ActiveAdminAuthenticationServiceTest {
     @BeforeEach
     void createService() {
         activeAdminAuthenticationService =
-                new ActiveAdminAuthenticationService(adminAccountService, new AdminAuthenticationMapperImpl());
+                new ActiveAdminAuthenticationService(adminAccountService, new UserAuthenticationMapperImpl());
     }
 
     private static Jwt accessToken(String subject, List<String> roles) {
@@ -50,7 +50,7 @@ class ActiveAdminAuthenticationServiceTest {
     void authenticatesAnActiveAdminWithTheRoleFromTheDatabase() {
         Jwt token = accessToken(USER_ID, List.of("CUSTOMER"));
         when(adminAccountService.findActiveAdmin(USER_ID)).thenReturn(Optional.of(
-                new User(USER_ID, "admin@example.test", "$2y$12$hash", UserRole.ADMIN, true, Instant.EPOCH, Instant.EPOCH)));
+                new User(USER_ID, "admin@example.test", null, null, "$2y$12$hash", UserRole.ADMIN, true, Instant.EPOCH, Instant.EPOCH)));
 
         JwtAuthenticationToken authentication = activeAdminAuthenticationService.authenticateActiveAdmin(token);
 

@@ -44,7 +44,8 @@ class AdminTokenEdgeCaseApiIntegrationTests {
 
     private static final Duration DECODER_CLOCK_SKEW = Duration.ofSeconds(60);
     private static final List<String> PUBLIC_PATH_PREFIXES = List.of("/api/v1/categories", "/api/v1/products",
-            "/api/v1/promotions", "/api/v1/cart", "/api/v1/auth/admin/login", "/api/v1/checkout", "/api/v1/orders",
+            "/api/v1/promotions", "/api/v1/cart", "/api/v1/auth/admin/login", "/api/v1/auth/customer/register",
+            "/api/v1/auth/customer/login", "/api/v1/checkout", "/api/v1/orders",
             "/api/v1/payments", "/v3/api-docs", "/swagger-ui", "/error");
     private static final Set<String> GUEST_CHECKOUT_WRITES = Set.of("/api/v1/checkout/quote",
             "/api/v1/checkout/payments", "/api/v1/payments/webhooks",
@@ -165,7 +166,7 @@ class AdminTokenEdgeCaseApiIntegrationTests {
     void tokenOfAnAdminDemotedToCustomerGets401() {
         User admin = activeAdmin();
         String token = fixtures.validToken(admin.id(), List.of(ADMIN_ROLE));
-        userRepository.save(new User(admin.id(), admin.email(), admin.passwordHash(), UserRole.CUSTOMER, true,
+        userRepository.save(new User(admin.id(), admin.email(), null, null, admin.passwordHash(), UserRole.CUSTOMER, true,
                 admin.createdAt(), Instant.now()));
 
         assertProblem(fixtures.getMeWithToken(token), 401, "AUTHENTICATION_REQUIRED");
@@ -274,7 +275,8 @@ class AdminTokenEdgeCaseApiIntegrationTests {
                 assertThat(mapping.getPatternValues()).as("unprotected write %s", mapping)
                         .allSatisfy(pattern -> assertThat(pattern).satisfiesAnyOf(
                                 value -> assertThat(value).startsWith("/api/v1/cart"),
-                                value -> assertThat(value).isEqualTo("/api/v1/auth/admin/login"),
+                                value -> assertThat(value).isIn("/api/v1/auth/admin/login",
+                                        "/api/v1/auth/customer/register", "/api/v1/auth/customer/login"),
                                 value -> {
                                     assertThat(GUEST_CHECKOUT_WRITES).contains(value);
                                     assertThat(mapping.getMethodsCondition().getMethods())

@@ -25,7 +25,8 @@ import tools.jackson.databind.type.LogicalType;
 @RequiredArgsConstructor
 @Import(ProblemDetailFactory.class)
 @EnableConfigurationProperties({CorsProperties.class, CatalogPaginationProperties.class, CatalogSlugProperties.class,
-        CartProperties.class, ErrorProperties.class, I18nProperties.class, CheckoutProperties.class})
+        CartProperties.class, ErrorProperties.class, I18nProperties.class, CheckoutProperties.class,
+        AccountOrderPaginationProperties.class})
 public class WebConfig implements WebMvcConfigurer {
 
     private final CorsProperties corsProperties;
@@ -65,6 +66,12 @@ public class WebConfig implements WebMvcConfigurer {
                 .allowedHeaders(adminAllowedHeaders)
                 .allowCredentials(false)
                 .maxAge(3600);
+        registry.addMapping(SecurityConstants.ACCOUNT_PATH_PATTERN)
+                .allowedOrigins(allowedOrigins)
+                .allowedMethods("GET", "HEAD", "OPTIONS")
+                .allowedHeaders(adminAllowedHeaders)
+                .allowCredentials(false)
+                .maxAge(3600);
         registry.addMapping(CartConstants.CART_CORS_PATH_PATTERN)
                 .allowedOrigins(allowedOrigins)
                 .allowedMethods("GET", "HEAD", "POST", "PATCH", "DELETE", "OPTIONS")
@@ -72,7 +79,7 @@ public class WebConfig implements WebMvcConfigurer {
                 .allowCredentials(false)
                 .maxAge(3600);
         String[] checkoutAllowedHeaders = {HttpHeaders.CONTENT_TYPE, HttpHeaders.ACCEPT, HttpHeaders.ACCEPT_LANGUAGE,
-                CartConstants.CART_ID_HEADER, CheckoutConstants.CHECKOUT_TOKEN_HEADER};
+                CartConstants.CART_ID_HEADER, CheckoutConstants.CHECKOUT_TOKEN_HEADER, HttpHeaders.AUTHORIZATION};
         String[] orderAllowedHeaders = {HttpHeaders.CONTENT_TYPE, HttpHeaders.ACCEPT, HttpHeaders.ACCEPT_LANGUAGE,
                 OrderConstants.ORDER_TOKEN_HEADER};
         registry.addMapping(CheckoutConstants.CHECKOUT_CORS_PATH_PATTERN)

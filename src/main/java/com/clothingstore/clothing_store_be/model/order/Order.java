@@ -2,6 +2,7 @@ package com.clothingstore.clothing_store_be.model.order;
 
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
+import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
@@ -12,10 +13,12 @@ import java.time.Instant;
 import java.util.List;
 
 @Document("orders")
+@CompoundIndex(name = "ix_orders_customer_id_created_at_id", def = "{'customerId': 1, 'createdAt': -1, '_id': -1}")
 public record Order(
         @Id String id,
         @Indexed(name = "uk_orders_order_number", unique = true) String orderNumber,
         @Indexed(name = "uk_orders_checkout_payment_id", unique = true) String checkoutPaymentId,
+        @Field(targetType = FieldType.OBJECT_ID) String customerId,
         OrderContact contact,
         OrderFulfillment fulfillment,
         List<OrderItem> items,

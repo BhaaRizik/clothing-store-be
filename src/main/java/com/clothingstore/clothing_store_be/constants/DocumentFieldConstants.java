@@ -8,6 +8,7 @@ public final class DocumentFieldConstants {
 
     public static final String ID = "id";
     public static final String STATUS = "status";
+    public static final String CREATED_AT = "createdAt";
     public static final String UPDATED_AT = "updatedAt";
     public static final String VERSION = "version";
     public static final String ACTIVE = "active";

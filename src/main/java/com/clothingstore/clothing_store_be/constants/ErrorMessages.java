@@ -27,6 +27,8 @@ public final class ErrorMessages {
     public static final String AUTHENTICATION_REQUIRED_TITLE = "Authentication required";
     public static final String AUTHENTICATION_REQUIRED_DETAIL = "A valid access token is required to access this resource.";
     public static final String ADMIN_ACCESS_REVOKED_DETAIL = "The access token does not belong to an active administrator.";
+    public static final String ACCOUNT_ACCESS_REVOKED_DETAIL = "The access token does not belong to an active account.";
+    public static final String EMAIL_ALREADY_REGISTERED_DETAIL = "An account with this email address already exists.";
     public static final String ACCESS_DENIED_TITLE = "Access denied";
     public static final String ACCESS_DENIED_DETAIL = "You do not have permission to access this resource.";
     public static final String INVALID_CREDENTIALS_TITLE = "Invalid credentials";

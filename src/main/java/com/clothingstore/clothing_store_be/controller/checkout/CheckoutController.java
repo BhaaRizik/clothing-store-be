@@ -3,6 +3,7 @@ package com.clothingstore.clothing_store_be.controller.checkout;
 import com.clothingstore.clothing_store_be.constants.CartConstants;
 import com.clothingstore.clothing_store_be.constants.CheckoutConstants;
 import com.clothingstore.clothing_store_be.constants.LocalizationConstants;
+import com.clothingstore.clothing_store_be.constants.SecurityConstants;
 import com.clothingstore.clothing_store_be.dto.checkout.CheckoutOptionsResponse;
 import com.clothingstore.clothing_store_be.dto.checkout.CheckoutPaymentResponse;
 import com.clothingstore.clothing_store_be.dto.checkout.CheckoutPaymentStatusResponse;
@@ -17,6 +18,7 @@ import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -33,12 +35,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
+import java.security.Principal;
 import java.util.Locale;
+import java.util.Optional;
 
 @RestController
 @RequiredArgsConstructor
 @RequestMapping(CheckoutConstants.CHECKOUT_PATH)
-@Tag(name = "Checkout", description = "Guest checkout: fulfillment options, server-side quote and payment start")
+@Tag(name = "Checkout", description = "Guest or signed-in customer checkout: fulfillment options, server-side quote and payment start")
 public class CheckoutController {
 
     private final CheckoutService checkoutService;
@@ -79,7 +83,9 @@ public class CheckoutController {
     @Operation(summary = "Start paying for the cart",
             description = "Re-prices the cart and re-checks stock, then opens a payment with the active provider. "
                     + "Send the browser to redirectUrl and keep accessToken to poll the status. Card data never "
-                    + "reaches this API.")
+                    + "reaches this API. Without an Authorization header this is a guest checkout; with a customer "
+                    + "bearer token the order is linked to that customer and listed under /api/v1/account/orders.",
+            security = @SecurityRequirement(name = SecurityConstants.BEARER_SECURITY_SCHEME))
     @ApiResponse(responseCode = "201", description = "Payment started",
             headers = @Header(name = HttpHeaders.LOCATION, description = "Status URL of the payment",
                     schema = @Schema(type = "string")))
@@ -87,6 +93,12 @@ public class CheckoutController {
             description = "VALIDATION_ERROR: missing header or body, invalid contact, address missing for DELIVERY, "
                     + "invalid address fields, unknown or disabled fulfillmentMethod, or malformed expectedTotal; "
                     + "every invalid field is listed in errors",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "401",
+            description = "AUTHENTICATION_REQUIRED: an Authorization header was sent with a malformed, expired or "
+                    + "invalid token, or the account no longer exists or is inactive",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "403", description = "ACCESS_DENIED: the bearer token belongs to an account that is not a customer",
             content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404", description = "CART_NOT_FOUND",
             content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
@@ -96,8 +108,10 @@ public class CheckoutController {
             content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
     public ResponseEntity<CheckoutPaymentResponse> startCheckoutPayment(
             @Parameter(description = "Cart id") @RequestHeader(CartConstants.CART_ID_HEADER) String cartId,
-            @Valid @RequestBody StartCheckoutPaymentRequest request) {
-        CheckoutPaymentResponse paymentResponse = checkoutService.startCheckoutPayment(cartId, request);
+            @Valid @RequestBody StartCheckoutPaymentRequest request,
+            @Parameter(hidden = true) Principal signedInCustomer) {
+        CheckoutPaymentResponse paymentResponse = checkoutService.startCheckoutPayment(cartId, request,
+                Optional.ofNullable(signedInCustomer).map(Principal::getName));
         return ResponseEntity.created(URI.create(CheckoutConstants.PAYMENT_LOCATION_FORMAT.formatted(
                         paymentResponse.paymentId())))
                 .cacheControl(CacheControl.noStore())

@@ -10,11 +10,11 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import java.util.List;
 
 @Mapper(componentModel = "spring")
-public interface AdminAuthenticationMapper {
+public interface UserAuthenticationMapper {
 
-    default JwtAuthenticationToken toAdminAuthentication(Jwt accessToken, User activeAdmin) {
+    default JwtAuthenticationToken toUserAuthentication(Jwt accessToken, User activeUser) {
         SimpleGrantedAuthority roleAuthority =
-                new SimpleGrantedAuthority(SecurityConstants.ROLE_AUTHORITY_PREFIX + activeAdmin.role().name());
-        return new JwtAuthenticationToken(accessToken, List.of(roleAuthority), activeAdmin.id());
+                new SimpleGrantedAuthority(SecurityConstants.ROLE_AUTHORITY_PREFIX + activeUser.role().name());
+        return new JwtAuthenticationToken(accessToken, List.of(roleAuthority), activeUser.id());
     }
 }

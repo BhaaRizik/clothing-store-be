@@ -50,7 +50,7 @@ public class AdminApiTestFixtures {
 
     public User saveUser(String email, UserRole role, boolean active) {
         Instant now = Instant.now();
-        return userRepository.save(new User(null, email, FAST_ENCODER.encode(ADMIN_PASSWORD), role, active, now, now));
+        return userRepository.save(new User(null, email, null, null, FAST_ENCODER.encode(ADMIN_PASSWORD), role, active, now, now));
     }
 
     public CartApiTestResponse login(String email, String password) {

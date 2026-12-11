@@ -16,6 +16,13 @@ public final class LogMessages {
     public static final String ADMIN_LOGIN_THROTTLED = "Admin login rejected after too many failed attempts";
     public static final String ADMIN_ACCESS_REVOKED =
             "Admin access token rejected: user {} no longer exists, is inactive or is not an admin";
+    public static final String CUSTOMER_REGISTERED = "Customer account registered";
+    public static final String CUSTOMER_REGISTRATION_REJECTED = "Customer registration rejected: email already registered";
+    public static final String CUSTOMER_LOGIN_SUCCEEDED = "Customer login succeeded";
+    public static final String CUSTOMER_LOGIN_FAILED = "Customer login failed";
+    public static final String CUSTOMER_LOGIN_THROTTLED = "Customer login rejected after too many failed attempts";
+    public static final String ACCOUNT_ACCESS_REVOKED =
+            "Account access token rejected: user {} no longer exists or is inactive";
     public static final String UNHANDLED_REQUEST_EXCEPTION = "Unhandled exception while processing request";
     public static final String FRAMEWORK_SERVER_ERROR = "Server error while processing request";
     public static final String DATA_STORE_UNAVAILABLE = "Data store unavailable while processing request: {} caused by {}";

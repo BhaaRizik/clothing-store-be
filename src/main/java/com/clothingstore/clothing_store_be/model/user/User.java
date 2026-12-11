@@ -10,6 +10,8 @@ import java.time.Instant;
 public record User(
         @Id String id,
         @Indexed(unique = true, name = "uk_users_email") String email,
+        String fullName,
+        String phone,
         String passwordHash,
         UserRole role,
         boolean active,

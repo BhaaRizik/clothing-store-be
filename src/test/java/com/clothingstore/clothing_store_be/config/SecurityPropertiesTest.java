@@ -26,12 +26,14 @@ class SecurityPropertiesTest {
                         "app.security.jwt.secret=a-secret-value-that-is-at-least-32-bytes",
                         "app.security.jwt.issuer=clothing-store-be",
                         "app.security.jwt.access-token-ttl=2h",
+                        "app.security.jwt.customer-access-token-ttl=24h",
                         "app.security.jwt.clock-skew=60s",
                         "app.security.login.max-failed-attempts=5",
                         "app.security.login.lockout-window=15m")
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(context.getBean(JwtProperties.class).accessTokenTtl()).isEqualTo(Duration.ofHours(2));
+                    assertThat(context.getBean(JwtProperties.class).customerAccessTokenTtl()).isEqualTo(Duration.ofHours(24));
                     assertThat(context.getBean(JwtProperties.class).clockSkew()).isEqualTo(Duration.ofSeconds(60));
                     assertThat(context.getBean(LoginThrottleProperties.class))
                             .isEqualTo(new LoginThrottleProperties(5, Duration.ofMinutes(15)));

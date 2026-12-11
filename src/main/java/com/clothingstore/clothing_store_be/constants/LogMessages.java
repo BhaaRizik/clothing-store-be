@@ -42,6 +42,11 @@ public final class LogMessages {
     public static final String PAYMENT_WEBHOOK_REJECTED = "Payment webhook rejected: signature verification failed";
     public static final String ORDER_CREATED = "Order {} created for checkout payment {}";
     public static final String ORDER_NUMBER_COLLISION = "Order number collision on attempt {}; retrying";
+    public static final String ORDER_FULFILLMENT_STATUS_UPDATED = "Order {} fulfillment status changed from {} to {} by admin {}";
+    public static final String ORDER_FULFILLMENT_STATUS_CONFLICT =
+            "Fulfillment status update of order {} by admin {} rejected: the order was changed concurrently";
+    public static final String ORDER_FULFILLMENT_TRANSITION_REJECTED =
+            "Fulfillment status update of order {} by admin {} rejected: {} to {} is not allowed";
     public static final String MOCK_PAYMENT_PER_BOOT_KEY =
             "No mock payment webhook secret configured; using a random per-boot signing key";
     public static final String MOCK_PAYMENTS_ACTIVE =

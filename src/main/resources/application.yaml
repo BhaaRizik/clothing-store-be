@@ -28,6 +28,22 @@ app:
         max-page: ${ACCOUNT_ORDERS_MAX_PAGE:10000}
         max-page-size: ${ACCOUNT_ORDERS_MAX_PAGE_SIZE:50}
         default-page-size: ${ACCOUNT_ORDERS_DEFAULT_PAGE_SIZE:20}
+  admin:
+    orders:
+      pagination:
+        max-page: 10000
+        max-page-size: 100
+        default-page-size: 20
+  orders:
+    fulfillment-transitions:
+      DELIVERY:
+        NEW: [PROCESSING]
+        PROCESSING: [SHIPPED]
+        SHIPPED: [DELIVERED]
+      PICKUP:
+        NEW: [PROCESSING]
+        PROCESSING: [READY_FOR_PICKUP]
+        READY_FOR_PICKUP: [PICKED_UP]
   cart:
     max-item-quantity: ${CART_MAX_ITEM_QUANTITY:10}
     inactive-cart-expiry: ${CART_INACTIVE_EXPIRY:30d}

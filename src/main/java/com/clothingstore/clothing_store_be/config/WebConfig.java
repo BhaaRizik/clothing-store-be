@@ -26,6 +26,7 @@ import tools.jackson.databind.type.LogicalType;
 @Import(ProblemDetailFactory.class)
 @EnableConfigurationProperties({CorsProperties.class, CatalogPaginationProperties.class, CatalogSlugProperties.class,
         CartProperties.class, ErrorProperties.class, I18nProperties.class, CheckoutProperties.class,
+        AdminOrderPaginationProperties.class,
         AccountOrderPaginationProperties.class})
 public class WebConfig implements WebMvcConfigurer {
 

@@ -13,6 +13,8 @@ import java.time.Instant;
 import java.util.List;
 
 @Document("orders")
+@CompoundIndex(name = "ix_orders_created_at_id", def = "{'createdAt': -1, '_id': -1}")
+@CompoundIndex(name = "ix_orders_fulfillment_status_created_at", def = "{'fulfillmentStatus': 1, 'createdAt': -1}")
 @CompoundIndex(name = "ix_orders_customer_id_created_at_id", def = "{'customerId': 1, 'createdAt': -1, '_id': -1}")
 public record Order(
         @Id String id,

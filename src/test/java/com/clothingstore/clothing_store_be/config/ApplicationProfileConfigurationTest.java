@@ -16,6 +16,7 @@ import org.springframework.core.env.Environment;
 import org.springframework.core.env.StandardEnvironment;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,7 +30,7 @@ class ApplicationProfileConfigurationTest {
 
     @Configuration(proxyBeanMethods = false)
     @EnableConfigurationProperties({CorsProperties.class, StoreProperties.class, CatalogPaginationProperties.class,
-            CatalogSlugProperties.class})
+            CatalogSlugProperties.class, CatalogSearchProperties.class, CatalogFilterProperties.class})
     static class ApplicationPropertiesConfiguration {
     }
 
@@ -71,6 +72,16 @@ class ApplicationProfileConfigurationTest {
         try (ConfigurableApplicationContext context = start(ApplicationPropertiesConfiguration.class, Map.of(),
                 "--spring.profiles.active=local")) {
             assertThat(context.getBean(CatalogSlugProperties.class)).isEqualTo(new CatalogSlugProperties(200));
+        }
+    }
+
+    @Test
+    void catalogSearchAndFilterLimitsAreBoundFromApplicationYaml() {
+        try (ConfigurableApplicationContext context = start(ApplicationPropertiesConfiguration.class, Map.of(),
+                "--spring.profiles.active=local")) {
+            assertThat(context.getBean(CatalogSearchProperties.class)).isEqualTo(new CatalogSearchProperties(100));
+            assertThat(context.getBean(CatalogFilterProperties.class))
+                    .isEqualTo(new CatalogFilterProperties(20, List.of("XS", "S", "M", "L", "XL", "XXL")));
         }
     }
 

@@ -1,6 +1,7 @@
 package com.clothingstore.clothing_store_be.repository.product;
 
 import com.clothingstore.clothing_store_be.TestcontainersConfiguration;
+import com.clothingstore.clothing_store_be.config.I18nPropertiesTestConfiguration;
 import com.clothingstore.clothing_store_be.constants.CartConstants;
 import com.clothingstore.clothing_store_be.model.product.Product;
 import com.clothingstore.clothing_store_be.model.product.ProductVariant;
@@ -23,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @DataMongoTest
 @ActiveProfiles("test")
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, I18nPropertiesTestConfiguration.class})
 class ProductAvailabilityRepositoryTests {
 
     private static final Date CREATED = Date.from(Instant.parse("2026-01-10T00:00:00Z"));

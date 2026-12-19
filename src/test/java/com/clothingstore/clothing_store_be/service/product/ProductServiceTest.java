@@ -23,6 +23,7 @@ import com.clothingstore.clothing_store_be.mapper.product.ProductVariantMapperIm
 import com.clothingstore.clothing_store_be.model.category.Category;
 import com.clothingstore.clothing_store_be.model.product.Product;
 import com.clothingstore.clothing_store_be.model.product.ProductColor;
+import com.clothingstore.clothing_store_be.model.product.ProductFilter;
 import com.clothingstore.clothing_store_be.model.product.ProductImage;
 import com.clothingstore.clothing_store_be.model.product.ProductSort;
 import com.clothingstore.clothing_store_be.model.product.ProductVariant;
@@ -73,6 +74,8 @@ class ProductServiceTest {
 
     private ProductService productService;
 
+    private static final ProductFilter NO_FILTER = new ProductFilter(null, null, null, List.of(), List.of());
+
     @BeforeEach
     void createService() {
         LocalizedTextMapperImpl localizedTextMapper = new LocalizedTextMapperImpl();
@@ -93,10 +96,10 @@ class ProductServiceTest {
     void listMapsCardsWithFirstImageAndFormattedPrices() {
         Product withImages = product("shirt", List.of(new ProductImage("u1", Map.of("en", "a1"), null), new ProductImage("u2", Map.of("en", "a2"), null)), "49.9", "39.90");
         Product withoutImages = product("tee", List.of(), "19.90", null);
-        when(productRepository.findActiveProductsByFilters(eq(Optional.empty()), eq(Optional.empty()), any()))
-                .thenAnswer(invocation -> new PageImpl<>(List.of(withImages, withoutImages), invocation.getArgument(2), 2));
+        when(productRepository.findActiveProductsByFilters(eq(Optional.empty()), eq(Optional.empty()), eq(NO_FILTER), eq(Optional.empty()), any()))
+                .thenAnswer(invocation -> new PageImpl<>(List.of(withImages, withoutImages), invocation.getArgument(4), 2));
 
-        PageResponse<ProductCardResponse> result = productService.listProducts(null, null, 0, 20, ProductSort.NEWEST, Locale.ENGLISH);
+        PageResponse<ProductCardResponse> result = productService.listProducts(null, null, NO_FILTER, 0, 20, ProductSort.NEWEST, Locale.ENGLISH);
 
         assertThat(result.page()).isZero();
         assertThat(result.size()).isEqualTo(20);
@@ -113,10 +116,10 @@ class ProductServiceTest {
     void categoryAndFeaturedFiltersArePassedToRepository() {
         Category men = new Category("cat-men", "men", Map.of("en", "Men"), null, null, null, 1, true, Instant.EPOCH, Instant.EPOCH);
         when(categoryService.requireActiveCategory("men")).thenReturn(men);
-        when(productRepository.findActiveProductsByFilters(eq(Optional.of("cat-men")), eq(Optional.of(true)), any()))
-                .thenAnswer(invocation -> new PageImpl<>(List.of(), invocation.getArgument(2), 0));
+        when(productRepository.findActiveProductsByFilters(eq(Optional.of("cat-men")), eq(Optional.of(true)), eq(NO_FILTER), eq(Optional.empty()), any()))
+                .thenAnswer(invocation -> new PageImpl<>(List.of(), invocation.getArgument(4), 0));
 
-        PageResponse<ProductCardResponse> result = productService.listProducts("men", true, 2, 5, ProductSort.NAME, Locale.ENGLISH);
+        PageResponse<ProductCardResponse> result = productService.listProducts("men", true, NO_FILTER, 2, 5, ProductSort.NAME, Locale.ENGLISH);
 
         assertThat(result.items()).isEmpty();
         assertThat(result.page()).isEqualTo(2);
@@ -127,7 +130,7 @@ class ProductServiceTest {
     void unknownCategoryIsNotFound() {
         when(categoryService.requireActiveCategory("nope")).thenThrow(new CategoryNotFoundException());
 
-        assertThatThrownBy(() -> productService.listProducts("nope", null, 0, 20, ProductSort.NEWEST, Locale.ENGLISH))
+        assertThatThrownBy(() -> productService.listProducts("nope", null, NO_FILTER, 0, 20, ProductSort.NEWEST, Locale.ENGLISH))
                 .isInstanceOf(CategoryNotFoundException.class);
         verifyNoInteractions(productRepository);
     }
@@ -136,29 +139,29 @@ class ProductServiceTest {
     @CsvSource({
             "NEWEST, createdAt, DESC",
             "NAME, name.en, ASC",
-            "PRICE_ASC, basePrice, ASC",
-            "PRICE_DESC, basePrice, DESC"})
+            "PRICE_ASC, effectivePrice, ASC",
+            "PRICE_DESC, effectivePrice, DESC"})
     void sortOptionsMapToStableMongoSorts(ProductSort sort, String property, Sort.Direction direction) {
-        when(productRepository.findActiveProductsByFilters(eq(Optional.empty()), eq(Optional.empty()), any()))
-                .thenAnswer(invocation -> new PageImpl<>(List.of(), invocation.getArgument(2), 0));
+        when(productRepository.findActiveProductsByFilters(eq(Optional.empty()), eq(Optional.empty()), eq(NO_FILTER), eq(Optional.empty()), any()))
+                .thenAnswer(invocation -> new PageImpl<>(List.of(), invocation.getArgument(4), 0));
 
-        productService.listProducts(null, null, 0, 20, sort, Locale.ENGLISH);
+        productService.listProducts(null, null, NO_FILTER, 0, 20, sort, Locale.ENGLISH);
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
-        verify(productRepository).findActiveProductsByFilters(eq(Optional.empty()), eq(Optional.empty()), pageable.capture());
+        verify(productRepository).findActiveProductsByFilters(eq(Optional.empty()), eq(Optional.empty()), eq(NO_FILTER), eq(Optional.empty()), pageable.capture());
         assertThat(pageable.getValue()).isEqualTo(PageRequest.of(0, 20,
                 Sort.by(new Sort.Order(direction, property), Sort.Order.asc("id"))));
     }
 
     @Test
     void nameSortUsesTheRequestedLanguageThenTheFallbackLanguageThenId() {
-        when(productRepository.findActiveProductsByFilters(eq(Optional.empty()), eq(Optional.empty()), any()))
-                .thenAnswer(invocation -> new PageImpl<>(List.of(), invocation.getArgument(2), 0));
+        when(productRepository.findActiveProductsByFilters(eq(Optional.empty()), eq(Optional.empty()), eq(NO_FILTER), eq(Optional.empty()), any()))
+                .thenAnswer(invocation -> new PageImpl<>(List.of(), invocation.getArgument(4), 0));
 
-        productService.listProducts(null, null, 0, 20, ProductSort.NAME, HEBREW);
+        productService.listProducts(null, null, NO_FILTER, 0, 20, ProductSort.NAME, HEBREW);
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
-        verify(productRepository).findActiveProductsByFilters(eq(Optional.empty()), eq(Optional.empty()), pageable.capture());
+        verify(productRepository).findActiveProductsByFilters(eq(Optional.empty()), eq(Optional.empty()), eq(NO_FILTER), eq(Optional.empty()), pageable.capture());
         assertThat(pageable.getValue().getSort()).isEqualTo(
                 Sort.by(Sort.Order.asc("name.he"), Sort.Order.asc("name.en"), Sort.Order.asc("id")));
     }
@@ -215,6 +218,48 @@ class ProductServiceTest {
         when(productRepository.findBySlugAndActiveTrue("gone")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> productService.getProduct("gone", Locale.ENGLISH)).isInstanceOf(ProductNotFoundException.class);
+        verifyNoInteractions(productVariantRepository);
+    }
+
+    @Test
+    void sizeAndColorFiltersRestrictTheListingToProductsWithAMatchingVariant() {
+        ProductFilter filter = new ProductFilter("shirt", new BigDecimal("40.00"), new BigDecimal("80.00"),
+                List.of("M", "L"), List.of("navy"));
+        when(productVariantRepository.findProductIdsWithAvailableVariants(List.of("M", "L"), List.of("navy")))
+                .thenReturn(List.of("id-shirt"));
+        when(productRepository.findActiveProductsByFilters(eq(Optional.empty()), eq(Optional.empty()), eq(filter),
+                eq(Optional.of(List.of("id-shirt"))), any()))
+                .thenAnswer(invocation -> new PageImpl<>(List.of(), invocation.getArgument(4), 0));
+
+        productService.listProducts(null, null, filter, 0, 20, ProductSort.PRICE_ASC, Locale.ENGLISH);
+
+        verify(productVariantRepository).findProductIdsWithAvailableVariants(List.of("M", "L"), List.of("navy"));
+    }
+
+    @Test
+    void onlyColorFilterStillQueriesVariants() {
+        ProductFilter filter = new ProductFilter(null, null, null, List.of(), List.of("black"));
+        when(productVariantRepository.findProductIdsWithAvailableVariants(List.of(), List.of("black")))
+                .thenReturn(List.of());
+        when(productRepository.findActiveProductsByFilters(eq(Optional.empty()), eq(Optional.empty()), eq(filter),
+                eq(Optional.of(List.of())), any()))
+                .thenAnswer(invocation -> new PageImpl<>(List.of(), invocation.getArgument(4), 0));
+
+        PageResponse<ProductCardResponse> result = productService.listProducts(null, null, filter, 0, 20,
+                ProductSort.NEWEST, Locale.ENGLISH);
+
+        assertThat(result.items()).isEmpty();
+        assertThat(result.totalItems()).isZero();
+    }
+
+    @Test
+    void withoutSizeOrColorFiltersVariantsAreNotQueried() {
+        when(productRepository.findActiveProductsByFilters(eq(Optional.empty()), eq(Optional.empty()), eq(NO_FILTER),
+                eq(Optional.empty()), any()))
+                .thenAnswer(invocation -> new PageImpl<>(List.of(), invocation.getArgument(4), 0));
+
+        productService.listProducts(null, null, NO_FILTER, 0, 20, ProductSort.NEWEST, Locale.ENGLISH);
+
         verifyNoInteractions(productVariantRepository);
     }
 }

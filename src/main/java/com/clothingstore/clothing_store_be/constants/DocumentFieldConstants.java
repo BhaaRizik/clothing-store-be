@@ -19,4 +19,14 @@ public final class DocumentFieldConstants {
     public static final String TOTAL = "total";
     public static final String FULFILLMENT_STATUS = "fulfillmentStatus";
     public static final String FULFILLMENT_METHOD = "fulfillment.method";
+    public static final String NAME = "name";
+    public static final String BRAND = "brand";
+    public static final String CATEGORY_ID = "categoryId";
+    public static final String FEATURED = "featured";
+    public static final String BASE_PRICE = "basePrice";
+    public static final String SALE_PRICE = "salePrice";
+    public static final String PRODUCT_ID = "productId";
+    public static final String SIZE = "size";
+    public static final String COLOR = "color";
+    public static final String COLOR_CODE = "color.code";
 }

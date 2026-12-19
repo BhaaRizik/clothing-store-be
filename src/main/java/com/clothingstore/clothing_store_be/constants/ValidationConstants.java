@@ -21,6 +21,23 @@ public final class ValidationConstants {
             "must be a lowercase kebab-case slug of at most the configured maximum length";
     public static final String CATALOG_SLUG_MESSAGE_FORMAT =
             "must be a lowercase kebab-case slug of at most %d characters";
+    public static final Pattern COLOR_CODE_PATTERN = Pattern.compile(CATALOG_SLUG_REGEX);
+    public static final int MAX_SIZE_FILTER_LENGTH = 20;
+    public static final int MAX_COLOR_FILTER_LENGTH = 50;
+    public static final String MAX_PRICE_FILTER = "99999999.99";
+    public static final String SEARCH_QUERY_MESSAGE = "must be at most the configured maximum number of characters";
+    public static final String SEARCH_QUERY_MESSAGE_FORMAT = "must be at most %d characters";
+    public static final String SIZE_SELECTION_MESSAGE =
+            "must list at most the configured number of non-blank sizes of at most 20 characters each";
+    public static final String SIZE_SELECTION_MESSAGE_FORMAT =
+            "must list at most %d non-blank sizes of at most 20 characters each";
+    public static final String COLOR_SELECTION_MESSAGE =
+            "must list at most the configured number of lowercase kebab-case color codes of at most 50 characters each";
+    public static final String COLOR_SELECTION_MESSAGE_FORMAT =
+            "must list at most %d lowercase kebab-case color codes of at most 50 characters each";
+    public static final String PRICE_RANGE_MESSAGE = "must be less than or equal to maxPrice";
+    public static final String PRICE_RANGE_PARAMETERS_MISSING_MESSAGE =
+            "the constrained method must declare minPrice and maxPrice parameters";
     public static final String OBJECT_ID_REGEX = "[0-9a-fA-F]{24}";
     public static final String VARIANT_ID_FORMAT_MESSAGE = "must be a valid product variant id";
     public static final String MAX_VALUE_MESSAGE = "must be less than or equal to the configured maximum";

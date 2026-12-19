@@ -86,6 +86,8 @@ Values above a maximum return `400 VALIDATION_ERROR` with, for example, `errors:
 
 The admin order list has its own limits under `app.admin.orders.pagination`, bound to `AdminOrderPaginationProperties`: `max-page` `10000`, `max-page-size` `100`, `default-page-size` `20`. All values must be positive or startup fails.
 
+Search and filter limits live under `app.catalog.search` (`max-query-length` `100`, bound to `CatalogSearchProperties`) and `app.catalog.filters` (`max-selected-values` `20` and `size-order` `[XS, S, M, L, XL, XXL]`, bound to `CatalogFilterProperties`).
+
 The customer order history (`GET /api/v1/account/orders`) has its own limits under `app.account.orders.pagination`, bound to `AccountOrderPaginationProperties` and to the `ACCOUNT_ORDERS_*` variables, with the same defaults (`10000`, `50`, `20`) and the same error format.
 
 ### Cart limits
@@ -171,6 +173,14 @@ When the app is ready it logs `Clothing Store backend started successfully with 
 
 Integration tests start a throwaway MongoDB with Testcontainers (`@ServiceConnection`). They need a running Docker daemon but no local MongoDB.
 
+Without Docker, run only the unit and slice tests. On Windows, `mvnw.cmd` drops `!` exclusions, so list the test paths instead:
+
+```bash
+./mvnw test "-Dtest=**/controller/**/*Test,**/service/**/*Test,**/mapper/**/*Test,**/validation/*Test,**/util/*Test,**/config/*Test,**/exception/**/*Test" -Dsurefire.failIfNoSpecifiedTests=false
+```
+
+Classes ending in `IntegrationTests` or `RepositoryTests` need Docker and are not included.
+
 ## Code structure
 
 The backend uses a Traditional Layered Architecture under `com.clothingstore.clothing_store_be`:
@@ -211,7 +221,8 @@ The storefront and guest-cart endpoints are public and need no authentication. E
 | `GET /api/v1/account/orders/{orderNumber}` | Customer only. One of the customer's orders, same body as `GET /api/v1/orders/{orderNumber}`. |
 | `GET /api/v1/categories` | Active categories, sorted by `displayOrder` and then the stored `name` object (English first) |
 | `GET /api/v1/categories/{slug}` | One active category. Returns 404 `CATEGORY_NOT_FOUND` if missing or inactive, and 400 `VALIDATION_ERROR` (field `slug`) if the slug is malformed. |
-| `GET /api/v1/products?category=&featured=&page=0&size=20&sort=newest` | Paginated active product cards. `page` is 0..`max-page` (10000) and `size` is 1..`max-page-size` (50), with `size` defaulting to `default-page-size` (20). `sort` is one of `newest`, `name`, `price_asc`, `price_desc`; `name` sorts by the name in the resolved language (`name.<lang>`), then by the English name for products without that translation, then by id. MongoDB's default binary string order is used, and products without a translation in the resolved language sort first. A malformed `category` returns 400 `VALIDATION_ERROR` (field `category`) and an unknown or inactive one returns 404 `CATEGORY_NOT_FOUND`. |
+| `GET /api/v1/products?category=&featured=&q=&minPrice=&maxPrice=&sizes=&colors=&page=0&size=20&sort=newest` | Paginated active product cards. `page` is 0..`max-page` (10000) and `size` is 1..`max-page-size` (50), with `size` defaulting to `default-page-size` (20). The search and filter parameters are described in [Product search and filters](#product-search-and-filters). `sort` is one of `newest`, `name`, `price_asc`, `price_desc`; `price_asc` and `price_desc` sort by the displayed price (`salePrice` when set, otherwise `basePrice`), then by id; `name` sorts by the name in the resolved language (`name.<lang>`), then by the English name for products without that translation, then by id. MongoDB's default binary string order is used, and products without a translation in the resolved language sort first. A malformed `category` returns 400 `VALIDATION_ERROR` (field `category`) and an unknown or inactive one returns 404 `CATEGORY_NOT_FOUND`. |
+| `GET /api/v1/products/filters?category=&q=` | Filter options (sizes, colors, displayed-price range) for the active products matching `category` and `q`. See [Product search and filters](#product-search-and-filters). |
 | `GET /api/v1/products/{slug}` | Details of one active product, including its active `variants`. Sent with `Cache-Control: no-store`. Returns 404 `PRODUCT_NOT_FOUND` if missing or inactive, and 400 `VALIDATION_ERROR` (field `slug`) if the slug is malformed. |
 | `GET /api/v1/promotions` | Homepage promotions that are live right now, sorted by `displayOrder` and then the stored `title` object. Always returns 200 with a JSON array, which is `[]` when there are none. |
 | `POST /api/v1/cart` | Creates an empty guest cart. `201`, `Location: /api/v1/cart`, body is the cart with its new `id`. |
@@ -242,6 +253,27 @@ Input formats:
 
 - Category and product slugs (path and the `category` filter) must be lowercase kebab-case (`^[a-z0-9]+(-[a-z0-9]+)*$`) of at most `app.catalog.slug.max-length` (200) characters. A malformed slug is rejected with 400 `VALIDATION_ERROR` on field `slug` or `category`, without a database query. A well-formed slug that does not exist returns 404 `CATEGORY_NOT_FOUND` or `PRODUCT_NOT_FOUND`.
 - Variant ids are 24-character hexadecimal MongoDB ids.
+
+### Product search and filters
+
+`GET /api/v1/products` accepts these optional parameters on top of `category`, `featured`, `page`, `size` and `sort`. Different parameters combine with AND.
+
+| Parameter | Format | Behaviour |
+|---|---|---|
+| `q` | text, at most `app.catalog.search.max-query-length` (100) characters after trimming | Case-insensitive "contains" match on the product name in every supported language (`name.he`, `name.en`, `name.ar`) and on `brand`. The text is matched literally, so `.*`, `(` or `\|` are ordinary characters. Blank means no search. |
+| `minPrice`, `maxPrice` | decimal, 0..99999999.99 | Inclusive bounds on the displayed price (`salePrice` when set, otherwise `basePrice`). `minPrice` greater than `maxPrice` returns 400 on field `minPrice`. |
+| `sizes` | repeated: `sizes=M&sizes=L` | Exact sizes, any of them. At most `app.catalog.filters.max-selected-values` (20) values of at most 20 characters. A single value with commas (`sizes=M,L`) is split by Spring into separate values. |
+| `colors` | repeated: `colors=navy&colors=black` | Color codes, any of them, lowercase kebab-case of at most 50 characters, same maximum count. |
+
+`sizes` and `colors` only match active variants with `stockQuantity > 0`; when both are given, one variant must have a selected size and a selected color. Search uses an escaped regular expression rather than a `$text` index, because a text index cannot match part of a word and handles Hebrew and Arabic poorly; it scans the active products, which is fine for the current catalog size.
+
+`GET /api/v1/products/filters?category=&q=` returns the options for the active products matching `category` and `q` (the other filters are ignored):
+
+```json
+{ "sizes": ["S", "M", "L"], "colors": [{ "code": "navy", "name": "Navy", "hexCode": "#1F2A44" }], "priceRange": { "min": { "amount": "19.90", "currency": "ILS" }, "max": { "amount": "189.00", "currency": "ILS" } } }
+```
+
+Sizes and colors come from active in-stock variants; products without sizes are ignored for `sizes`. Sizes follow `app.catalog.filters.size-order` (`XS, S, M, L, XL, XXL`), then numeric sizes ascending, then the rest alphabetically. Colors are localized with the usual fallback and sorted by localized name. `priceRange` is `null` when nothing matches. A malformed `category` or a too-long `q` returns 400 and an unknown category returns 404 `CATEGORY_NOT_FOUND`.
 
 ### Product details and variants
 

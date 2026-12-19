@@ -1,8 +1,13 @@
 package com.clothingstore.clothing_store_be.controller.product;
 
 import com.clothingstore.clothing_store_be.dto.common.PageResponse;
+import com.clothingstore.clothing_store_be.mapper.common.LocalizedTextMapperImpl;
+import com.clothingstore.clothing_store_be.mapper.common.MoneyMapperImpl;
+import com.clothingstore.clothing_store_be.mapper.product.ProductFilterMapperImpl;
 import com.clothingstore.clothing_store_be.mapper.product.ProductSortMapperImpl;
+import com.clothingstore.clothing_store_be.model.product.ProductFilter;
 import com.clothingstore.clothing_store_be.model.product.ProductSort;
+import com.clothingstore.clothing_store_be.service.product.ProductFilterService;
 import com.clothingstore.clothing_store_be.service.product.ProductService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,7 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "app.catalog.pagination.max-page=3",
         "app.catalog.pagination.max-page-size=5",
         "app.catalog.pagination.default-page-size=4"})
-@Import(ProductSortMapperImpl.class)
+@Import({ProductSortMapperImpl.class, ProductFilterMapperImpl.class, MoneyMapperImpl.class, LocalizedTextMapperImpl.class})
 class ProductControllerConfiguredPaginationTest {
 
     @Autowired
@@ -36,21 +41,26 @@ class ProductControllerConfiguredPaginationTest {
     @MockitoBean
     private ProductService productService;
 
+    @MockitoBean
+    private ProductFilterService productFilterService;
+
+    private static final ProductFilter NO_FILTER = new ProductFilter(null, null, null, List.of(), List.of());
+
     @Test
     void defaultPageSizeComesFromConfiguration() throws Exception {
-        when(productService.listProducts(null, null, 0, 4, ProductSort.NEWEST, Locale.ENGLISH))
+        when(productService.listProducts(null, null, NO_FILTER, 0, 4, ProductSort.NEWEST, Locale.ENGLISH))
                 .thenReturn(new PageResponse<>(List.of(), 0, 4, 0, 0));
 
         mockMvc.perform(get("/api/v1/products"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.size").value(4));
 
-        verify(productService).listProducts(null, null, 0, 4, ProductSort.NEWEST, Locale.ENGLISH);
+        verify(productService).listProducts(null, null, NO_FILTER, 0, 4, ProductSort.NEWEST, Locale.ENGLISH);
     }
 
     @Test
     void configuredMaximumsAreAcceptedInclusive() throws Exception {
-        when(productService.listProducts(null, null, 3, 5, ProductSort.NEWEST, Locale.ENGLISH))
+        when(productService.listProducts(null, null, NO_FILTER, 3, 5, ProductSort.NEWEST, Locale.ENGLISH))
                 .thenReturn(new PageResponse<>(List.of(), 3, 5, 0, 0));
 
         mockMvc.perform(get("/api/v1/products").param("page", "3").param("size", "5"))

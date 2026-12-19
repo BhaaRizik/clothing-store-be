@@ -7,6 +7,7 @@ import com.clothingstore.clothing_store_be.dto.common.UpdateActiveStatusRequest;
 import com.clothingstore.clothing_store_be.dto.product.AdminProductVariantCreateRequest;
 import com.clothingstore.clothing_store_be.dto.product.AdminProductVariantResponse;
 import com.clothingstore.clothing_store_be.dto.product.AdminProductVariantUpdateRequest;
+import com.clothingstore.clothing_store_be.dto.product.UpdateVariantStockRequest;
 import com.clothingstore.clothing_store_be.service.product.AdminProductVariantService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -135,6 +136,39 @@ public class AdminProductVariantController {
             @Valid @RequestBody UpdateActiveStatusRequest statusRequest,
             @AuthenticationPrincipal Jwt accessToken) {
         return adminProductVariantService.updateVariantStatus(productId, variantId, statusRequest,
+                accessToken.getSubject());
+    }
+
+    @PutMapping(AdminCatalogConstants.ADMIN_PRODUCT_VARIANT_STOCK_PATH)
+    @Operation(summary = "Set the stock of a variant",
+            description = "Sets stockQuantity only if the stored stock still equals expectedStockQuantity, so a sale "
+                    + "made while the admin was editing is never overwritten. The storefront, cart and checkout read "
+                    + "this same stock.")
+    @ApiResponse(responseCode = "200", description = "Variant after the update")
+    @ApiResponse(responseCode = "400",
+            description = "VALIDATION_ERROR: malformed ids, missing, negative or non-integer stockQuantity or "
+                    + "expectedStockQuantity, or a malformed body",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "404",
+            description = "PRODUCT_NOT_FOUND: unknown product id; VARIANT_NOT_FOUND: unknown variant id or a variant "
+                    + "of another product",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "409",
+            description = "STOCK_CONFLICT: the stock is no longer expectedStockQuantity; currentStockQuantity holds "
+                    + "the stored value",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    public AdminProductVariantResponse updateVariantStock(
+            @Parameter(description = "Product id")
+            @PathVariable
+            @Pattern(regexp = ValidationConstants.OBJECT_ID_REGEX, message = ValidationConstants.PRODUCT_ID_FORMAT_MESSAGE)
+            String productId,
+            @Parameter(description = "Variant id")
+            @PathVariable
+            @Pattern(regexp = ValidationConstants.OBJECT_ID_REGEX, message = ValidationConstants.VARIANT_ID_FORMAT_MESSAGE)
+            String variantId,
+            @Valid @RequestBody UpdateVariantStockRequest stockRequest,
+            @AuthenticationPrincipal Jwt accessToken) {
+        return adminProductVariantService.updateVariantStock(productId, variantId, stockRequest,
                 accessToken.getSubject());
     }
 }

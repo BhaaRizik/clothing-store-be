@@ -72,6 +72,10 @@ public final class LogMessages {
             "Variant change on product {} by admin {} rejected: the size and color already exist";
     public static final String ADMIN_VARIANT_SKU_REJECTED =
             "Variant change on product {} by admin {} rejected: the SKU already exists";
+    public static final String ADMIN_VARIANT_STOCK_UPDATED =
+            "Stock of variant {} of product {} changed from {} to {} by admin {}";
+    public static final String ADMIN_VARIANT_STOCK_CONFLICT =
+            "Stock update of variant {} of product {} by admin {} rejected: expected {} but the stock is {}";
     public static final String MOCK_PAYMENTS_ACTIVE =
             "Mock payment provider is active: payments are simulated and nothing is charged";
     public static final String CHECKOUT_PAYMENT_AMOUNT_MISMATCH =

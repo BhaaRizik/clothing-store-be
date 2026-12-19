@@ -62,6 +62,9 @@ public final class ErrorMessages {
     public static final String VARIANT_ALREADY_EXISTS_DETAIL =
             "The product already has a variant with this size and color.";
     public static final String SKU_EXISTS_DETAIL = "Another variant already uses this SKU.";
+    public static final String STOCK_CONFLICT_DETAIL =
+            "The stock changed since it was loaded, for example because of a sale. Reload it and try again.";
+    public static final String CURRENT_STOCK_QUANTITY_PROPERTY = "currentStockQuantity";
     public static final String INVALID_PAYMENT_SIGNATURE_TITLE = "Invalid payment signature";
     public static final String INVALID_PAYMENT_SIGNATURE_DETAIL = "The payment notification could not be verified.";
     public static final String ORDER_NUMBER_GENERATION_FAILED = "Could not generate a unique order number";

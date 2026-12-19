@@ -5,8 +5,10 @@ import com.clothingstore.clothing_store_be.dto.common.UpdateActiveStatusRequest;
 import com.clothingstore.clothing_store_be.dto.product.AdminProductVariantCreateRequest;
 import com.clothingstore.clothing_store_be.dto.product.AdminProductVariantResponse;
 import com.clothingstore.clothing_store_be.dto.product.AdminProductVariantUpdateRequest;
+import com.clothingstore.clothing_store_be.dto.product.UpdateVariantStockRequest;
 import com.clothingstore.clothing_store_be.exception.product.ProductNotFoundException;
 import com.clothingstore.clothing_store_be.exception.product.SkuExistsException;
+import com.clothingstore.clothing_store_be.exception.product.StockConflictException;
 import com.clothingstore.clothing_store_be.exception.product.VariantAlreadyExistsException;
 import com.clothingstore.clothing_store_be.exception.product.VariantNotFoundException;
 import com.clothingstore.clothing_store_be.mapper.product.AdminProductVariantMapper;
@@ -73,6 +75,31 @@ public class AdminProductVariantService {
                 .orElseThrow(VariantNotFoundException::new);
         log.info(LogMessages.ADMIN_VARIANT_STATUS_CHANGED, variantId, productId, active, adminUserId);
         return adminProductVariantMapper.toAdminProductVariantResponse(updatedVariant);
+    }
+
+    public AdminProductVariantResponse updateVariantStock(String productId, String variantId,
+            UpdateVariantStockRequest stockRequest, String adminUserId) {
+        requireProduct(productId);
+        int expectedStockQuantity = stockRequest.expectedStockQuantity();
+        int stockQuantity = stockRequest.stockQuantity();
+        ProductVariant updatedVariant = productVariantRepository.setStockIfUnchanged(productId, variantId,
+                        expectedStockQuantity, stockQuantity, clock.instant())
+                .orElseThrow(() -> stockUpdateFailure(productId, variantId, expectedStockQuantity, adminUserId));
+        log.info(LogMessages.ADMIN_VARIANT_STOCK_UPDATED, variantId, productId, expectedStockQuantity, stockQuantity,
+                adminUserId);
+        return adminProductVariantMapper.toAdminProductVariantResponse(updatedVariant);
+    }
+
+    private RuntimeException stockUpdateFailure(String productId, String variantId, int expectedStockQuantity,
+            String adminUserId) {
+        Optional<Integer> currentStockQuantity = productVariantRepository.findByIdAndProductId(variantId, productId)
+                .map(variant -> Optional.ofNullable(variant.stockQuantity()).orElse(0));
+        if (currentStockQuantity.isEmpty()) {
+            return new VariantNotFoundException();
+        }
+        log.info(LogMessages.ADMIN_VARIANT_STOCK_CONFLICT, variantId, productId, adminUserId, expectedStockQuantity,
+                currentStockQuantity.get());
+        return new StockConflictException(currentStockQuantity.get());
     }
 
     private void requireProduct(String productId) {

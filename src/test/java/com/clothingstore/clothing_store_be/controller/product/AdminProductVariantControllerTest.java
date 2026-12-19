@@ -7,8 +7,10 @@ import com.clothingstore.clothing_store_be.dto.product.AdminProductColorResponse
 import com.clothingstore.clothing_store_be.dto.product.AdminProductVariantCreateRequest;
 import com.clothingstore.clothing_store_be.dto.product.AdminProductVariantResponse;
 import com.clothingstore.clothing_store_be.dto.product.AdminProductVariantUpdateRequest;
+import com.clothingstore.clothing_store_be.dto.product.UpdateVariantStockRequest;
 import com.clothingstore.clothing_store_be.exception.product.ProductNotFoundException;
 import com.clothingstore.clothing_store_be.exception.product.SkuExistsException;
+import com.clothingstore.clothing_store_be.exception.product.StockConflictException;
 import com.clothingstore.clothing_store_be.exception.product.VariantAlreadyExistsException;
 import com.clothingstore.clothing_store_be.exception.product.VariantNotFoundException;
 import com.clothingstore.clothing_store_be.service.auth.ActiveAccountAuthenticationService;
@@ -215,6 +217,67 @@ class AdminProductVariantControllerTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"active\":false}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(VARIANT_ID));
+    }
+
+    @Test
+    void stockUpdatePassesBothQuantitiesAndReturnsTheVariant() throws Exception {
+        when(adminProductVariantService.updateVariantStock(PRODUCT_ID, VARIANT_ID,
+                new UpdateVariantStockRequest(0, 10), ADMIN_ID)).thenReturn(VARIANT);
+
+        mockMvc.perform(put(VARIANTS_PATH + "/" + VARIANT_ID + "/stock").with(admin())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"stockQuantity\":0,\"expectedStockQuantity\":10}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(VARIANT_ID));
+
+        verify(adminProductVariantService).updateVariantStock(PRODUCT_ID, VARIANT_ID,
+                new UpdateVariantStockRequest(0, 10), ADMIN_ID);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "{\"stockQuantity\":-1,\"expectedStockQuantity\":10}|stockQuantity",
+            "{\"stockQuantity\":5,\"expectedStockQuantity\":-1}|expectedStockQuantity",
+            "{\"expectedStockQuantity\":10}|stockQuantity",
+            "{\"stockQuantity\":5}|expectedStockQuantity",
+            "{\"stockQuantity\":2.5,\"expectedStockQuantity\":10}|stockQuantity",
+            "{\"stockQuantity\":\"5\",\"expectedStockQuantity\":10}|stockQuantity"})
+    void invalidStockBodyIsAValidationError(String body, String field) throws Exception {
+        mockMvc.perform(put(VARIANTS_PATH + "/" + VARIANT_ID + "/stock").with(admin())
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value(field));
+
+        verifyNoInteractions(adminProductVariantService);
+    }
+
+    @Test
+    void staleExpectedStockIsAConflictWithTheCurrentStock() throws Exception {
+        when(adminProductVariantService.updateVariantStock(eq(PRODUCT_ID), eq(VARIANT_ID), any(), eq(ADMIN_ID)))
+                .thenThrow(new StockConflictException(8));
+
+        mockMvc.perform(put(VARIANTS_PATH + "/" + VARIANT_ID + "/stock").with(admin())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"stockQuantity\":20,\"expectedStockQuantity\":10}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("STOCK_CONFLICT"))
+                .andExpect(jsonPath("$.currentStockQuantity").value(8));
+    }
+
+    @Test
+    void stockUpdateWithoutAdminTokenIsRejected() throws Exception {
+        mockMvc.perform(put(VARIANTS_PATH + "/" + VARIANT_ID + "/stock").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"stockQuantity\":20,\"expectedStockQuantity\":10}"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(put(VARIANTS_PATH + "/" + VARIANT_ID + "/stock")
+                        .with(jwt().jwt(token -> token.subject(ADMIN_ID))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"stockQuantity\":20,\"expectedStockQuantity\":10}"))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(adminProductVariantService);
     }
 
     @Test

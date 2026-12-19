@@ -5,8 +5,10 @@ import com.clothingstore.clothing_store_be.dto.product.AdminProductColorRequest;
 import com.clothingstore.clothing_store_be.dto.product.AdminProductVariantCreateRequest;
 import com.clothingstore.clothing_store_be.dto.product.AdminProductVariantResponse;
 import com.clothingstore.clothing_store_be.dto.product.AdminProductVariantUpdateRequest;
+import com.clothingstore.clothing_store_be.dto.product.UpdateVariantStockRequest;
 import com.clothingstore.clothing_store_be.exception.product.ProductNotFoundException;
 import com.clothingstore.clothing_store_be.exception.product.SkuExistsException;
+import com.clothingstore.clothing_store_be.exception.product.StockConflictException;
 import com.clothingstore.clothing_store_be.exception.product.VariantAlreadyExistsException;
 import com.clothingstore.clothing_store_be.exception.product.VariantNotFoundException;
 import com.clothingstore.clothing_store_be.mapper.common.LocalizedTextMapperImpl;
@@ -189,6 +191,62 @@ class AdminProductVariantServiceTest {
         assertThat(deactivated.stockQuantity()).isEqualTo(5);
         verify(productRepository, never()).updateProductActive(anyString(), anyBoolean(), any());
         verify(productVariantRepository, never()).existsByProductIdAndActiveTrue(anyString());
+    }
+
+    @Test
+    void stockIsSetWithAConditionalUpdateOnTheExpectedValue() {
+        when(productRepository.existsById(PRODUCT_ID)).thenReturn(true);
+        when(productVariantRepository.setStockIfUnchanged(PRODUCT_ID, VARIANT_ID, 10, 25, NOW))
+                .thenReturn(Optional.of(variant("M", 25, true)));
+
+        AdminProductVariantResponse updated = adminProductVariantService.updateVariantStock(PRODUCT_ID, VARIANT_ID,
+                new UpdateVariantStockRequest(25, 10), ADMIN_ID);
+
+        assertThat(updated.stockQuantity()).isEqualTo(25);
+        verify(productVariantRepository, never()).findByIdAndProductId(anyString(), anyString());
+    }
+
+    @Test
+    void settingTheStockOfAnActiveProductsVariantToZeroIsAllowedAndLeavesTheProductActive() {
+        when(productRepository.existsById(PRODUCT_ID)).thenReturn(true);
+        when(productVariantRepository.setStockIfUnchanged(PRODUCT_ID, VARIANT_ID, 3, 0, NOW))
+                .thenReturn(Optional.of(variant("M", 0, true)));
+
+        AdminProductVariantResponse updated = adminProductVariantService.updateVariantStock(PRODUCT_ID, VARIANT_ID,
+                new UpdateVariantStockRequest(0, 3), ADMIN_ID);
+
+        assertThat(updated.stockQuantity()).isZero();
+        assertThat(updated.active()).isTrue();
+        verify(productRepository, never()).updateProductActive(anyString(), anyBoolean(), any());
+    }
+
+    @Test
+    void stockChangedMeanwhileIsAConflictCarryingTheCurrentStock() {
+        when(productRepository.existsById(PRODUCT_ID)).thenReturn(true);
+        when(productVariantRepository.setStockIfUnchanged(PRODUCT_ID, VARIANT_ID, 10, 25, NOW))
+                .thenReturn(Optional.empty());
+        when(productVariantRepository.findByIdAndProductId(VARIANT_ID, PRODUCT_ID))
+                .thenReturn(Optional.of(variant("M", 8, true)));
+
+        assertThatThrownBy(() -> adminProductVariantService.updateVariantStock(PRODUCT_ID, VARIANT_ID,
+                new UpdateVariantStockRequest(25, 10), ADMIN_ID))
+                .isInstanceOf(StockConflictException.class)
+                .satisfies(exception -> assertThat(((StockConflictException) exception).getProblemProperties())
+                        .containsEntry("currentStockQuantity", 8));
+    }
+
+    @Test
+    void stockUpdateOfUnknownProductOrForeignVariantIsNotFound() {
+        when(productRepository.existsById(PRODUCT_ID)).thenReturn(false);
+        assertThatThrownBy(() -> adminProductVariantService.updateVariantStock(PRODUCT_ID, VARIANT_ID,
+                new UpdateVariantStockRequest(25, 10), ADMIN_ID)).isInstanceOf(ProductNotFoundException.class);
+
+        when(productRepository.existsById(PRODUCT_ID)).thenReturn(true);
+        when(productVariantRepository.setStockIfUnchanged(PRODUCT_ID, VARIANT_ID, 10, 25, NOW))
+                .thenReturn(Optional.empty());
+        when(productVariantRepository.findByIdAndProductId(VARIANT_ID, PRODUCT_ID)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> adminProductVariantService.updateVariantStock(PRODUCT_ID, VARIANT_ID,
+                new UpdateVariantStockRequest(25, 10), ADMIN_ID)).isInstanceOf(VariantNotFoundException.class);
     }
 
     @Test

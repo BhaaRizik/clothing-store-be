@@ -241,6 +241,7 @@ The storefront and guest-cart endpoints are public and need no authentication. E
 | `POST /api/v1/admin/products/{productId}/variants` | Admin only. Adds a variant (SKU, size, color, initial stock). `201` with `Location`. |
 | `PUT /api/v1/admin/products/{productId}/variants/{variantId}` | Admin only. Updates SKU, size, color and display order (never the stock). |
 | `PATCH /api/v1/admin/products/{productId}/variants/{variantId}/status` | Admin only. Activates or deactivates a variant `{ active }`. |
+| `PUT /api/v1/admin/products/{productId}/variants/{variantId}/stock` | Admin only. Sets the stock `{ stockQuantity, expectedStockQuantity }` if it has not changed meanwhile. |
 | `POST /api/v1/auth/customer/register` | Public. Creates a customer account and signs it in. `201` with an access token. |
 | `POST /api/v1/auth/customer/login` | Public. Signs a customer in and returns an access token. |
 | `GET /api/v1/account/me` | Customer only. `{ fullName, email, phone }`. |
@@ -269,7 +270,7 @@ All endpoints accept `Accept-Language` and answer with `Vary: Accept-Language`; 
 
 Money is returned as `{ "amount": "49.90", "currency": "ILS" }`. Errors use RFC 9457 problem details (`application/problem+json`) with `type`, `title`, `status`, `detail` and a stable `code`. The codes are:
 
-- Domain: `CATEGORY_NOT_FOUND`, `PRODUCT_NOT_FOUND`, `CART_NOT_FOUND`, `CART_ITEM_NOT_FOUND`, `VARIANT_UNAVAILABLE`, `INSUFFICIENT_STOCK`, `CART_ITEM_LIMIT_EXCEEDED`, `CART_CONFLICT`, `CART_EMPTY` (409), `CHECKOUT_ITEMS_UNAVAILABLE` (409), `CHECKOUT_TOTAL_CHANGED` (409), `PAYMENT_NOT_FOUND` (404), `PAYMENT_EXPIRED` (409), `ORDER_NOT_FOUND` (404), `EMAIL_ALREADY_REGISTERED` (409), `CATEGORY_SLUG_EXISTS` (409), `CATEGORY_HAS_ACTIVE_PRODUCTS` (409), `PRODUCT_SLUG_EXISTS` (409), `PRODUCT_NOT_ACTIVATABLE` (409), `VARIANT_NOT_FOUND` (404), `VARIANT_ALREADY_EXISTS` (409), `SKU_EXISTS` (409).
+- Domain: `CATEGORY_NOT_FOUND`, `PRODUCT_NOT_FOUND`, `CART_NOT_FOUND`, `CART_ITEM_NOT_FOUND`, `VARIANT_UNAVAILABLE`, `INSUFFICIENT_STOCK`, `CART_ITEM_LIMIT_EXCEEDED`, `CART_CONFLICT`, `CART_EMPTY` (409), `CHECKOUT_ITEMS_UNAVAILABLE` (409), `CHECKOUT_TOTAL_CHANGED` (409), `PAYMENT_NOT_FOUND` (404), `PAYMENT_EXPIRED` (409), `ORDER_NOT_FOUND` (404), `EMAIL_ALREADY_REGISTERED` (409), `CATEGORY_SLUG_EXISTS` (409), `CATEGORY_HAS_ACTIVE_PRODUCTS` (409), `PRODUCT_SLUG_EXISTS` (409), `PRODUCT_NOT_ACTIVATABLE` (409), `VARIANT_NOT_FOUND` (404), `VARIANT_ALREADY_EXISTS` (409), `SKU_EXISTS` (409), `STOCK_CONFLICT` (409).
 - Security: `AUTHENTICATION_REQUIRED` (401), `ACCESS_DENIED` (403), `INVALID_CREDENTIALS` (401), `TOO_MANY_LOGIN_ATTEMPTS` (429), `INVALID_PAYMENT_SIGNATURE` (401, webhook signature check failed).
 - Request and framework: `VALIDATION_ERROR` (also returned, with an empty `errors` list, when Spring Security's request firewall rejects a URL, for example a path containing an encoded `.`, `%`, line feed or carriage return), `ROUTE_NOT_FOUND` (404), `METHOD_NOT_ALLOWED` (405), `NOT_ACCEPTABLE` (406), `UNSUPPORTED_MEDIA_TYPE` (415).
 - Server: `INTERNAL_ERROR` (500) and `SERVICE_UNAVAILABLE` (503 when MongoDB is unreachable).
@@ -781,6 +782,19 @@ Each variant is `{ id, sku, size, color { code, name, hexCode }, stockQuantity, 
 | 404 | `VARIANT_NOT_FOUND` | Unknown variant id, or a variant of another product |
 | 409 | `VARIANT_ALREADY_EXISTS` | The product already has a variant with this size and color |
 | 409 | `SKU_EXISTS` | Another variant already uses the SKU |
+
+### Inventory
+
+`PUT /api/v1/admin/products/{productId}/variants/{variantId}/stock` with `{ "stockQuantity": 12, "expectedStockQuantity": 10 }`. Response `200` is the variant with the new stock.
+
+Stock is kept per variant (product + size + color) in `product_variants.stockQuantity`, the same field the storefront `available` flag, the cart and checkout read and that checkout decrements atomically. `expectedStockQuantity` is the value the admin saw when the edit started. The backend writes with one conditional update that matches the variant id, the product id and `stockQuantity == expectedStockQuantity`, so a sale made in the meantime is never overwritten. If nothing matches because the stock changed, the response is `409 STOCK_CONFLICT` with the stored value in `currentStockQuantity`; reload and try again. Setting the stock to `0` is allowed and leaves the variant and the product active (shown as unavailable). Each change is logged at INFO with the old and new stock and the admin's user id.
+
+| Status | `code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | Malformed ids, or a missing, negative or non-integer `stockQuantity` or `expectedStockQuantity` |
+| 404 | `PRODUCT_NOT_FOUND` | Unknown product id |
+| 404 | `VARIANT_NOT_FOUND` | Unknown variant id, or a variant of another product |
+| 409 | `STOCK_CONFLICT` | The stored stock is no longer `expectedStockQuantity` |
 
 ## Customer accounts
 

@@ -1,5 +1,6 @@
 package com.clothingstore.clothing_store_be.service.product;
 
+import com.clothingstore.clothing_store_be.constants.IndexNameConstants;
 import com.clothingstore.clothing_store_be.constants.LogMessages;
 import com.clothingstore.clothing_store_be.dto.common.UpdateActiveStatusRequest;
 import com.clothingstore.clothing_store_be.dto.product.AdminProductVariantCreateRequest;
@@ -42,7 +43,7 @@ public class AdminProductVariantService {
         if (productVariantRepository.existsBySku(createRequest.sku())) {
             throw skuConflict(productId, adminUserId);
         }
-        ProductVariant createdVariant = translateDuplicateSku(productId, adminUserId,
+        ProductVariant createdVariant = translateDuplicateVariant(productId, adminUserId,
                 () -> productVariantRepository.insert(
                         adminProductVariantMapper.toProductVariant(productId, createRequest, clock.instant())));
         log.info(LogMessages.ADMIN_VARIANT_CREATED, createdVariant.id(), productId, adminUserId);
@@ -58,7 +59,7 @@ public class AdminProductVariantService {
         if (productVariantRepository.existsBySkuAndIdNot(updateRequest.sku(), variantId)) {
             throw skuConflict(productId, adminUserId);
         }
-        ProductVariant updatedVariant = translateDuplicateSku(productId, adminUserId,
+        ProductVariant updatedVariant = translateDuplicateVariant(productId, adminUserId,
                 () -> productVariantRepository.updateVariantDetails(productId, variantId,
                                 adminProductVariantMapper.toProductVariantDetailsUpdate(updateRequest, clock.instant()))
                         .orElseThrow(VariantNotFoundException::new));
@@ -117,18 +118,31 @@ public class AdminProductVariantService {
     private void requireUniqueOptions(String productId, Optional<String> size, String colorCode,
             Optional<String> excludedVariantId, String adminUserId) {
         if (productVariantRepository.existsVariantWithOptions(productId, size, colorCode, excludedVariantId)) {
-            log.info(LogMessages.ADMIN_VARIANT_OPTIONS_REJECTED, productId, adminUserId);
-            throw new VariantAlreadyExistsException();
+            throw optionsConflict(productId, adminUserId);
         }
     }
 
-    private ProductVariant translateDuplicateSku(String productId, String adminUserId,
+    private ProductVariant translateDuplicateVariant(String productId, String adminUserId,
             Supplier<ProductVariant> variantWrite) {
         try {
             return variantWrite.get();
-        } catch (DuplicateKeyException duplicateSku) {
-            throw skuConflict(productId, adminUserId);
+        } catch (DuplicateKeyException duplicateVariant) {
+            Optional<String> duplicateMessage = Optional.ofNullable(duplicateVariant.getMessage());
+            if (duplicateMessage.filter(message -> message.contains(IndexNameConstants.PRODUCT_VARIANT_OPTIONS_INDEX))
+                    .isPresent()) {
+                throw optionsConflict(productId, adminUserId);
+            }
+            if (duplicateMessage.filter(message -> message.contains(IndexNameConstants.PRODUCT_VARIANT_SKU_INDEX))
+                    .isPresent()) {
+                throw skuConflict(productId, adminUserId);
+            }
+            throw duplicateVariant;
         }
+    }
+
+    private VariantAlreadyExistsException optionsConflict(String productId, String adminUserId) {
+        log.info(LogMessages.ADMIN_VARIANT_OPTIONS_REJECTED, productId, adminUserId);
+        return new VariantAlreadyExistsException();
     }
 
     private SkuExistsException skuConflict(String productId, String adminUserId) {

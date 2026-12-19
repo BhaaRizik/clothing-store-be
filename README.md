@@ -342,7 +342,7 @@ Variants live in the `product_variants` collection:
 | `displayOrder` | int | ascending sort key; the seed uses `sizeIndex * 10 + colorIndex` so sizes list in size order |
 | `createdAt`, `updatedAt` | date | not returned by the API |
 
-Indexes: `uk_product_variants_sku` (unique) on `{ sku: 1 }` and `ix_product_variants_product_active_order` on `{ productId: 1, active: 1, displayOrder: 1 }`.
+Indexes: `uk_product_variants_sku` (unique) on `{ sku: 1 }`, `uk_product_variants_product_size_color` (unique) on `{ productId: 1, size: 1, "color.code": 1 }` and `ix_product_variants_product_active_order` on `{ productId: 1, active: 1, displayOrder: 1 }`.
 
 Seed data notes: apparel uses sizes S, M, L, XL, XXL with one or two colors and some undefined size/color combinations; shoes use EU sizes 40 to 45; `shoes-canvas-slip-ons` has every variant out of stock; `MEN-CHN-NVY-XXL` is an inactive variant; `acc-classic-sunglasses` and `acc-wool-beanie` are color-only; `acc-leather-belt` is size-only (S, M, L with no color); `acc-silk-scarf` and `acc-canvas-tote-bag` have a single variant with no size and no color.
 
@@ -769,7 +769,8 @@ Each variant is `{ id, sku, size, color { code, name, hexCode }, stockQuantity, 
 - `sku` is required, uppercase letters and digits in hyphen-separated groups (`MEN-OXF-BLU-M`), at most `max-sku-length` characters, and unique across all products (`409 SKU_EXISTS`, also when two admins race, through the unique index `uk_product_variants_sku`).
 - `size` is one of `app.catalog.variants.allowed-sizes`, matched exactly (`M`, not `m`), or omitted/`null` for one-size products.
 - `color.code` is required, lowercase kebab-case, at most 50 characters; `color.name` is required in every supported language; `color.hexCode` is optional and must look like `#1E3A8A`.
-- A product has at most one variant per size and color code; a second one returns `409 VARIANT_ALREADY_EXISTS` (two one-size variants of the same color count as duplicates). This is checked by the backend before writing; there is no database index for it, so two simultaneous identical requests could both pass.
+- A product has at most one variant per size and color code; a second one returns `409 VARIANT_ALREADY_EXISTS` (two one-size variants of the same color count as duplicates, because a missing `size` is indexed as `null`). The backend checks this before writing, and the unique index `uk_product_variants_product_size_color` on `{ productId, size, color.code }` rejects two simultaneous identical requests; a duplicate key on that index also returns `VARIANT_ALREADY_EXISTS`, while one on `uk_product_variants_sku` returns `SKU_EXISTS`.
+- The index is created at startup by `spring.data.mongodb.auto-index-creation: true`, in every environment, with the database user from `MONGODB_URI` (it needs the `createIndex` permission). Index creation fails if the collection already holds two variants of one product with the same size and color code, and Spring Data then stops the startup with the index error. Before deploying to an environment with existing data, check that this aggregation returns nothing and fix any duplicates it lists: `db.product_variants.aggregate([{ $group: { _id: { productId: "$productId", size: "$size", color: "$color.code" }, count: { $sum: 1 } } }, { $match: { count: { $gt: 1 } } }])`.
 - `stockQuantity` (create only) and `displayOrder` are whole numbers of at least `0`.
 - A variant id that belongs to another product returns `404 VARIANT_NOT_FOUND`.
 - Deactivating the last active variant of an active product is allowed: the product stays active and visible but has nothing to buy. To hide it, deactivate the product.

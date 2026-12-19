@@ -127,6 +127,39 @@ class AdminProductVariantServiceTest {
     }
 
     @Test
+    void duplicateKeyOnTheOptionsIndexIsAVariantConflictOnCreateAndUpdate() {
+        DuplicateKeyException duplicateOptions = new DuplicateKeyException(
+                "E11000 duplicate key error collection: store.product_variants index: "
+                        + "uk_product_variants_product_size_color dup key: { productId: ObjectId('x'), size: \"M\" }");
+        when(productRepository.existsById(PRODUCT_ID)).thenReturn(true);
+        when(productVariantRepository.insert(any(ProductVariant.class))).thenThrow(duplicateOptions);
+        assertThatThrownBy(() -> adminProductVariantService.createVariant(PRODUCT_ID, createRequest("M"), ADMIN_ID))
+                .isInstanceOf(VariantAlreadyExistsException.class);
+
+        when(productVariantRepository.findByIdAndProductId(VARIANT_ID, PRODUCT_ID))
+                .thenReturn(Optional.of(variant("M", 7, true)));
+        when(productVariantRepository.updateVariantDetails(anyString(), anyString(), any())).thenThrow(duplicateOptions);
+        assertThatThrownBy(() -> adminProductVariantService.updateVariant(PRODUCT_ID, VARIANT_ID, updateRequest(),
+                ADMIN_ID)).isInstanceOf(VariantAlreadyExistsException.class);
+    }
+
+    @Test
+    void duplicateKeyOnTheSkuIndexIsASkuConflictAndOnAnyOtherIndexIsRethrown() {
+        when(productRepository.existsById(PRODUCT_ID)).thenReturn(true);
+        when(productVariantRepository.insert(any(ProductVariant.class))).thenThrow(new DuplicateKeyException(
+                "E11000 duplicate key error collection: store.product_variants index: uk_product_variants_sku "
+                        + "dup key: { sku: \"SHIRT-BLU-M\" }"));
+        assertThatThrownBy(() -> adminProductVariantService.createVariant(PRODUCT_ID, createRequest("M"), ADMIN_ID))
+                .isInstanceOf(SkuExistsException.class);
+
+        DuplicateKeyException duplicateId = new DuplicateKeyException(
+                "E11000 duplicate key error collection: store.product_variants index: _id_ dup key: { _id: 1 }");
+        when(productVariantRepository.insert(any(ProductVariant.class))).thenThrow(duplicateId);
+        assertThatThrownBy(() -> adminProductVariantService.createVariant(PRODUCT_ID, createRequest("M"), ADMIN_ID))
+                .isSameAs(duplicateId);
+    }
+
+    @Test
     void updateChecksOptionsAndSkuAgainstOtherVariantsAndNeverTouchesStock() {
         when(productRepository.existsById(PRODUCT_ID)).thenReturn(true);
         when(productVariantRepository.findByIdAndProductId(VARIANT_ID, PRODUCT_ID))

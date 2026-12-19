@@ -99,7 +99,7 @@ Admin catalog input limits live under `app.catalog.content`, bound to `CatalogCo
 | `max-image-alt-length` | `CATALOG_MAX_IMAGE_ALT_LENGTH` | `300` | Longest image alternative text, per language |
 | `max-images-per-product` | `CATALOG_MAX_IMAGES_PER_PRODUCT` | `20` | Most images on one product |
 
-Variant rules live under `app.catalog.variants`, bound to `CatalogVariantProperties`: `allowed-sizes` (`CATALOG_ALLOWED_SIZES`, comma-separated, default `XS,S,M,L,XL,XXL,35,36,...,47`; must not be empty) and `max-sku-length` (`CATALOG_MAX_SKU_LENGTH`, default `64`, positive).
+Variant rules live under `app.catalog.variants`, bound to `CatalogVariantProperties`: `allowed-sizes` (`CATALOG_ALLOWED_SIZES`, comma-separated, default `XS,S,M,L,XL,XXL,35,36,...,47`; must not be empty), `max-sku-length` (`CATALOG_MAX_SKU_LENGTH`, default `64`, positive) and `max-stock-quantity` (`CATALOG_MAX_STOCK_QUANTITY`, default `1000000`, positive; the highest `stockQuantity` and `expectedStockQuantity` an admin may send, which keeps stock far from integer overflow when checkout restores it).
 
 The admin product list has its own limits under `app.admin.products.pagination`, bound to `AdminProductPaginationProperties` and to the `ADMIN_PRODUCTS_MAX_PAGE`, `ADMIN_PRODUCTS_MAX_PAGE_SIZE` and `ADMIN_PRODUCTS_DEFAULT_PAGE_SIZE` variables: `max-page` `10000`, `max-page-size` `100`, `default-page-size` `20`. All values must be positive or startup fails.
 
@@ -771,7 +771,7 @@ Each variant is `{ id, sku, size, color { code, name, hexCode }, stockQuantity, 
 - `color.code` is required, lowercase kebab-case, at most 50 characters; `color.name` is required in every supported language; `color.hexCode` is optional and must look like `#1E3A8A`.
 - A product has at most one variant per size and color code; a second one returns `409 VARIANT_ALREADY_EXISTS` (two one-size variants of the same color count as duplicates, because a missing `size` is indexed as `null`). The backend checks this before writing, and the unique index `uk_product_variants_product_size_color` on `{ productId, size, color.code }` rejects two simultaneous identical requests; a duplicate key on that index also returns `VARIANT_ALREADY_EXISTS`, while one on `uk_product_variants_sku` returns `SKU_EXISTS`.
 - The index is created at startup by `spring.data.mongodb.auto-index-creation: true`, in every environment, with the database user from `MONGODB_URI` (it needs the `createIndex` permission). Index creation fails if the collection already holds two variants of one product with the same size and color code, and Spring Data then stops the startup with the index error. Before deploying to an environment with existing data, check that this aggregation returns nothing and fix any duplicates it lists: `db.product_variants.aggregate([{ $group: { _id: { productId: "$productId", size: "$size", color: "$color.code" }, count: { $sum: 1 } } }, { $match: { count: { $gt: 1 } } }])`.
-- `stockQuantity` (create only) and `displayOrder` are whole numbers of at least `0`.
+- `stockQuantity` (create only) is a whole number from `0` to `max-stock-quantity`; `displayOrder` is a whole number of at least `0`.
 - A variant id that belongs to another product returns `404 VARIANT_NOT_FOUND`.
 - Deactivating the last active variant of an active product is allowed: the product stays active and visible but has nothing to buy. To hide it, deactivate the product.
 - Variant writes update only the edited fields, so they never overwrite stock that checkout is decrementing at the same time.
@@ -792,7 +792,7 @@ Stock is kept per variant (product + size + color) in `product_variants.stockQua
 
 | Status | `code` | When |
 |---|---|---|
-| 400 | `VALIDATION_ERROR` | Malformed ids, or a missing, negative or non-integer `stockQuantity` or `expectedStockQuantity` |
+| 400 | `VALIDATION_ERROR` | Malformed ids, or a missing, negative, non-integer or above-`max-stock-quantity` `stockQuantity` or `expectedStockQuantity` (the `errors` entry names the field, e.g. `must be at most 1000000`) |
 | 404 | `PRODUCT_NOT_FOUND` | Unknown product id |
 | 404 | `VARIANT_NOT_FOUND` | Unknown variant id, or a variant of another product |
 | 409 | `STOCK_CONFLICT` | The stored stock is no longer `expectedStockQuantity` |

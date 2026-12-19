@@ -12,5 +12,6 @@ import java.util.List;
 @ConfigurationProperties("app.catalog.variants")
 public record CatalogVariantProperties(
         @NotEmpty List<@NotBlank String> allowedSizes,
-        @Positive int maxSkuLength) {
+        @Positive int maxSkuLength,
+        @Positive int maxStockQuantity) {
 }

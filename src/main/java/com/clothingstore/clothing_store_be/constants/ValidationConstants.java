@@ -148,6 +148,8 @@ public final class ValidationConstants {
             "must be uppercase letters and digits in hyphen-separated groups of at most the configured length";
     public static final String SKU_MESSAGE_FORMAT =
             "must be uppercase letters and digits in hyphen-separated groups of at most %d characters";
+    public static final String MAX_STOCK_QUANTITY_MESSAGE = "must be at most the configured maximum stock quantity";
+    public static final String MAX_STOCK_QUANTITY_MESSAGE_FORMAT = "must be at most %d";
     public static final String COLOR_CODE_MESSAGE =
             "must be a lowercase kebab-case color code of at most 50 characters";
     public static final String HEX_COLOR_REGEX = "#[0-9A-Fa-f]{6}";

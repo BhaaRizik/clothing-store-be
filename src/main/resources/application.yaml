@@ -37,6 +37,7 @@ app:
     variants:
       allowed-sizes: ${CATALOG_ALLOWED_SIZES:XS,S,M,L,XL,XXL,35,36,37,38,39,40,41,42,43,44,45,46,47}
       max-sku-length: ${CATALOG_MAX_SKU_LENGTH:64}
+      max-stock-quantity: ${CATALOG_MAX_STOCK_QUANTITY:1000000}
   account:
     orders:
       pagination:

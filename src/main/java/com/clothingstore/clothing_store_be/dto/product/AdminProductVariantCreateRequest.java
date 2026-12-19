@@ -3,6 +3,7 @@ package com.clothingstore.clothing_store_be.dto.product;
 import com.clothingstore.clothing_store_be.constants.ValidationConstants;
 import com.clothingstore.clothing_store_be.validation.AllowedVariantSize;
 import com.clothingstore.clothing_store_be.validation.CatalogSku;
+import com.clothingstore.clothing_store_be.validation.MaxStockQuantity;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -15,8 +16,8 @@ public record AdminProductVariantCreateRequest(
         @Schema(example = "M", description = "One of the configured sizes, or null for one-size products")
         @AllowedVariantSize String size,
         @NotNull @Valid AdminProductColorRequest color,
-        @Schema(example = "10", description = "Initial stock, at least 0")
-        @NotNull @PositiveOrZero Integer stockQuantity,
+        @Schema(example = "10", description = "Initial stock, from 0 to the configured maximum")
+        @NotNull @PositiveOrZero @MaxStockQuantity Integer stockQuantity,
         @NotNull @PositiveOrZero Integer displayOrder,
         @NotNull Boolean active) {
 }

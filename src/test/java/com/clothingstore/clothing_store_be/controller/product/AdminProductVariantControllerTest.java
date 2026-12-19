@@ -51,7 +51,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(SecurityConfig.class)
 @WebMvcTest(controllers = AdminProductVariantController.class, properties = {
         "app.catalog.variants.allowed-sizes=S,M,L,42",
-        "app.catalog.variants.max-sku-length=12"})
+        "app.catalog.variants.max-sku-length=12",
+        "app.catalog.variants.max-stock-quantity=1000"})
 class AdminProductVariantControllerTest {
 
     private static final String PRODUCT_ID = "650000000000000000000100";
@@ -131,6 +132,7 @@ class AdminProductVariantControllerTest {
             ",\"stockQuantity\":null|stockQuantity",
             ",\"stockQuantity\":1.5|stockQuantity",
             ",\"stockQuantity\":\"5\"|stockQuantity",
+            ",\"stockQuantity\":1001|stockQuantity",
             ",\"displayOrder\":-1|displayOrder",
             ",\"active\":null|active"})
     void invalidCreateBodyIsAValidationError(String overrides, String field) throws Exception {
@@ -241,13 +243,46 @@ class AdminProductVariantControllerTest {
             "{\"expectedStockQuantity\":10}|stockQuantity",
             "{\"stockQuantity\":5}|expectedStockQuantity",
             "{\"stockQuantity\":2.5,\"expectedStockQuantity\":10}|stockQuantity",
-            "{\"stockQuantity\":\"5\",\"expectedStockQuantity\":10}|stockQuantity"})
+            "{\"stockQuantity\":\"5\",\"expectedStockQuantity\":10}|stockQuantity",
+            "{\"stockQuantity\":1001,\"expectedStockQuantity\":10}|stockQuantity",
+            "{\"stockQuantity\":5,\"expectedStockQuantity\":1001}|expectedStockQuantity",
+            "{\"stockQuantity\":2147483647,\"expectedStockQuantity\":10}|stockQuantity"})
     void invalidStockBodyIsAValidationError(String body, String field) throws Exception {
         mockMvc.perform(put(VARIANTS_PATH + "/" + VARIANT_ID + "/stock").with(admin())
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
                 .andExpect(jsonPath("$.errors[0].field").value(field));
+
+        verifyNoInteractions(adminProductVariantService);
+    }
+
+    @Test
+    void stockAtTheConfiguredMaximumIsAcceptedOnCreateAndStockUpdate() throws Exception {
+        when(adminProductVariantService.createVariant(eq(PRODUCT_ID), any(), eq(ADMIN_ID))).thenReturn(VARIANT);
+        when(adminProductVariantService.updateVariantStock(PRODUCT_ID, VARIANT_ID,
+                new UpdateVariantStockRequest(1000, 1000), ADMIN_ID)).thenReturn(VARIANT);
+
+        mockMvc.perform(post(VARIANTS_PATH).with(admin()).contentType(MediaType.APPLICATION_JSON)
+                        .content(createBody(",\"stockQuantity\":1000")))
+                .andExpect(status().isCreated());
+        mockMvc.perform(put(VARIANTS_PATH + "/" + VARIANT_ID + "/stock").with(admin())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"stockQuantity\":1000,\"expectedStockQuantity\":1000}"))
+                .andExpect(status().isOk());
+
+        verify(adminProductVariantService).updateVariantStock(PRODUCT_ID, VARIANT_ID,
+                new UpdateVariantStockRequest(1000, 1000), ADMIN_ID);
+    }
+
+    @Test
+    void stockAboveTheConfiguredMaximumNamesTheLimit() throws Exception {
+        mockMvc.perform(put(VARIANTS_PATH + "/" + VARIANT_ID + "/stock").with(admin())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"stockQuantity\":1001,\"expectedStockQuantity\":10}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("stockQuantity"))
+                .andExpect(jsonPath("$.errors[0].message").value("must be at most 1000"));
 
         verifyNoInteractions(adminProductVariantService);
     }

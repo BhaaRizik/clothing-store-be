@@ -49,6 +49,13 @@ public final class LogMessages {
             "Fulfillment status update of order {} by admin {} rejected: {} to {} is not allowed";
     public static final String MOCK_PAYMENT_PER_BOOT_KEY =
             "No mock payment webhook secret configured; using a random per-boot signing key";
+    public static final String ADMIN_CATEGORY_CREATED = "Category {} created by admin {}";
+    public static final String ADMIN_CATEGORY_UPDATED = "Category {} updated by admin {}";
+    public static final String ADMIN_CATEGORY_STATUS_CHANGED = "Category {} active set to {} by admin {}";
+    public static final String ADMIN_CATEGORY_SLUG_REJECTED =
+            "Category creation by admin {} rejected: the slug already exists";
+    public static final String ADMIN_CATEGORY_DEACTIVATION_REJECTED =
+            "Deactivation of category {} by admin {} rejected: it still has active products";
     public static final String MOCK_PAYMENTS_ACTIVE =
             "Mock payment provider is active: payments are simulated and nothing is charged";
     public static final String CHECKOUT_PAYMENT_AMOUNT_MISMATCH =

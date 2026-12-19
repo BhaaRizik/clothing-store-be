@@ -29,4 +29,9 @@ public final class DocumentFieldConstants {
     public static final String SIZE = "size";
     public static final String COLOR = "color";
     public static final String COLOR_CODE = "color.code";
+    public static final String DESCRIPTION = "description";
+    public static final String IMAGE_URL = "imageUrl";
+    public static final String DISPLAY_ORDER = "displayOrder";
+    public static final String PRODUCT_COUNT = "productCount";
+    public static final String ACTIVE_PRODUCT_COUNT = "activeProductCount";
 }

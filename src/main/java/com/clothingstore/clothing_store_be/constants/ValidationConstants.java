@@ -111,4 +111,21 @@ public final class ValidationConstants {
     public static final String SAME_STATUS_TRANSITIONS_MESSAGE = "a fulfillment status must not transition to itself";
     public static final String SAME_STATUS_TRANSITION_MESSAGE_FORMAT = "%s status %s must not transition to itself";
     public static final String FULFILLMENT_TRANSITIONS_PROPERTY = "fulfillmentTransitions";
+    public static final String CATEGORY_ID_FORMAT_MESSAGE = "must be a valid category id";
+    public static final String LOCALIZED_TEXT_MESSAGE = "must hold valid text in the supported languages only";
+    public static final String LOCALIZED_TEXT_MISSING_LANGUAGES_FORMAT =
+            "must have non-blank text for every supported language: %s";
+    public static final String LOCALIZED_TEXT_UNSUPPORTED_LANGUAGES_FORMAT =
+            "must use only the supported languages: %s";
+    public static final String LOCALIZED_TEXT_NULL_VALUE_MESSAGE = "must not contain null text";
+    public static final String LOCALIZED_TEXT_LENGTH_FORMAT = "must be at most %d characters in each language";
+    public static final String LANGUAGE_SEPARATOR = ", ";
+    public static final String IMAGE_URL_REGEX =
+            "https://[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*(:[0-9]{1,5})?(/[^\\s\"'<>\\\\]*)?"
+                    + "|/images/(?!.*\\.\\.)[A-Za-z0-9._~-]+(/[A-Za-z0-9._~-]+)*";
+    public static final Pattern IMAGE_URL_PATTERN = Pattern.compile(IMAGE_URL_REGEX);
+    public static final String IMAGE_URL_MESSAGE =
+            "must be an https:// URL or a path under /images/ of at most the configured length";
+    public static final String IMAGE_URL_MESSAGE_FORMAT =
+            "must be an https:// URL or a path under /images/ of at most %d characters";
 }

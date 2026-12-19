@@ -50,6 +50,9 @@ public final class ErrorMessages {
             "The order cannot move from its current fulfillment status to the requested status.";
     public static final String ORDER_CONFLICT_DETAIL =
             "The order was changed by someone else. Please reload it and try again.";
+    public static final String CATEGORY_SLUG_EXISTS_DETAIL = "A category with this slug already exists.";
+    public static final String CATEGORY_HAS_ACTIVE_PRODUCTS_DETAIL =
+            "The category still has active products. Deactivate them or move them to another category first.";
     public static final String INVALID_PAYMENT_SIGNATURE_TITLE = "Invalid payment signature";
     public static final String INVALID_PAYMENT_SIGNATURE_DETAIL = "The payment notification could not be verified.";
     public static final String ORDER_NUMBER_GENERATION_FAILED = "Could not generate a unique order number";

@@ -88,6 +88,14 @@ The admin order list has its own limits under `app.admin.orders.pagination`, bou
 
 Search and filter limits live under `app.catalog.search` (`max-query-length` `100`, bound to `CatalogSearchProperties`) and `app.catalog.filters` (`max-selected-values` `20` and `size-order` `[XS, S, M, L, XL, XXL]`, bound to `CatalogFilterProperties`).
 
+Admin catalog input limits live under `app.catalog.content`, bound to `CatalogContentProperties`. Every value must be positive or startup fails:
+
+| Key | Variable | Default | Meaning |
+|---|---|---|---|
+| `max-name-length` | `CATALOG_MAX_NAME_LENGTH` | `200` | Longest category name, per language |
+| `max-description-length` | `CATALOG_MAX_DESCRIPTION_LENGTH` | `5000` | Longest category description, per language |
+| `max-image-url-length` | `CATALOG_MAX_IMAGE_URL_LENGTH` | `2048` | Longest image URL |
+
 The customer order history (`GET /api/v1/account/orders`) has its own limits under `app.account.orders.pagination`, bound to `AccountOrderPaginationProperties` and to the `ACCOUNT_ORDERS_*` variables, with the same defaults (`10000`, `50`, `20`) and the same error format.
 
 ### Cart limits
@@ -214,6 +222,10 @@ The storefront and guest-cart endpoints are public and need no authentication. E
 | `GET /api/v1/admin/orders?page=0&size=20&sort=newest&fulfillmentStatus=&fulfillmentMethod=&orderNumber=&createdFrom=&createdTo=` | Admin only. Paginated order summaries. See [Admin order management](#admin-order-management). |
 | `GET /api/v1/admin/orders/{orderNumber}` | Admin only. Order details with contact, items, totals, payment reference and `allowedNextStatuses`. |
 | `PATCH /api/v1/admin/orders/{orderNumber}/fulfillment-status` | Admin only. Moves the order to the next fulfillment status `{ status, version }`. |
+| `GET /api/v1/admin/categories` | Admin only. Every category, active or not, with all languages and product counts. See [Admin catalog management](#admin-catalog-management). |
+| `POST /api/v1/admin/categories` | Admin only. Creates a category. `201` with `Location`. |
+| `PUT /api/v1/admin/categories/{categoryId}` | Admin only. Updates name, description, image and display order. |
+| `PATCH /api/v1/admin/categories/{categoryId}/status` | Admin only. Activates or deactivates a category `{ active }`. |
 | `POST /api/v1/auth/customer/register` | Public. Creates a customer account and signs it in. `201` with an access token. |
 | `POST /api/v1/auth/customer/login` | Public. Signs a customer in and returns an access token. |
 | `GET /api/v1/account/me` | Customer only. `{ fullName, email, phone }`. |
@@ -242,7 +254,7 @@ All endpoints accept `Accept-Language` and answer with `Vary: Accept-Language`; 
 
 Money is returned as `{ "amount": "49.90", "currency": "ILS" }`. Errors use RFC 9457 problem details (`application/problem+json`) with `type`, `title`, `status`, `detail` and a stable `code`. The codes are:
 
-- Domain: `CATEGORY_NOT_FOUND`, `PRODUCT_NOT_FOUND`, `CART_NOT_FOUND`, `CART_ITEM_NOT_FOUND`, `VARIANT_UNAVAILABLE`, `INSUFFICIENT_STOCK`, `CART_ITEM_LIMIT_EXCEEDED`, `CART_CONFLICT`, `CART_EMPTY` (409), `CHECKOUT_ITEMS_UNAVAILABLE` (409), `CHECKOUT_TOTAL_CHANGED` (409), `PAYMENT_NOT_FOUND` (404), `PAYMENT_EXPIRED` (409), `ORDER_NOT_FOUND` (404), `EMAIL_ALREADY_REGISTERED` (409).
+- Domain: `CATEGORY_NOT_FOUND`, `PRODUCT_NOT_FOUND`, `CART_NOT_FOUND`, `CART_ITEM_NOT_FOUND`, `VARIANT_UNAVAILABLE`, `INSUFFICIENT_STOCK`, `CART_ITEM_LIMIT_EXCEEDED`, `CART_CONFLICT`, `CART_EMPTY` (409), `CHECKOUT_ITEMS_UNAVAILABLE` (409), `CHECKOUT_TOTAL_CHANGED` (409), `PAYMENT_NOT_FOUND` (404), `PAYMENT_EXPIRED` (409), `ORDER_NOT_FOUND` (404), `EMAIL_ALREADY_REGISTERED` (409), `CATEGORY_SLUG_EXISTS` (409), `CATEGORY_HAS_ACTIVE_PRODUCTS` (409).
 - Security: `AUTHENTICATION_REQUIRED` (401), `ACCESS_DENIED` (403), `INVALID_CREDENTIALS` (401), `TOO_MANY_LOGIN_ATTEMPTS` (429), `INVALID_PAYMENT_SIGNATURE` (401, webhook signature check failed).
 - Request and framework: `VALIDATION_ERROR` (also returned, with an empty `errors` list, when Spring Security's request firewall rejects a URL, for example a path containing an encoded `.`, `%`, line feed or carriage return), `ROUTE_NOT_FOUND` (404), `METHOD_NOT_ALLOWED` (405), `NOT_ACCEPTABLE` (406), `UNSUPPORTED_MEDIA_TYPE` (415).
 - Server: `INTERNAL_ERROR` (500) and `SERVICE_UNAVAILABLE` (503 when MongoDB is unreachable).
@@ -643,6 +655,42 @@ Statuses and allowed transitions:
 | 404 | `ORDER_NOT_FOUND` | Unknown order number |
 | 409 | `ORDER_STATUS_TRANSITION_NOT_ALLOWED` | `status` is not in the order's allowed next statuses (including the same status and any move from a final status) |
 | 409 | `ORDER_CONFLICT` | `version` is not the stored version, or the order changed while the update was being written. Reload the details and try again. |
+
+## Admin catalog management
+
+All endpoints need an administrator token, answer with `Cache-Control: no-store`, and report errors as `application/problem+json` with a `code`. Nothing in the catalog is ever deleted: categories are only activated or deactivated, so carts and past orders that reference them keep working. Every change is logged at INFO with the entity id and the admin's user id; there is no audit history. Changes write only the edited fields with targeted MongoDB updates, never by replacing a whole document.
+
+Localized text (`name`, `description`) is sent as an object keyed by language code, and the admin endpoints return it the same way, with every stored language:
+
+- `name` is required and must be non-blank in every language of `app.i18n.supported-languages` (`he`, `en`, `ar`).
+- `description` is optional, and so is each of its languages.
+- A key that is not a supported language, a `null` text, or a text longer than its configured limit (see [Pagination limits](#pagination-limits)) returns `400 VALIDATION_ERROR` on that field.
+
+Image URLs must be an absolute `https://` URL or a path under `/images/` (such as `/images/catalog/category-men.svg`). `http:`, `javascript:`, `data:`, protocol-relative `//host` URLs, other paths and paths containing `..` are rejected. Files are not uploaded; the admin enters a URL.
+
+Slugs follow the storefront rule (lowercase kebab-case, at most `app.catalog.slug.max-length` characters) and cannot be changed after creation. Ids in paths must be 24-character hexadecimal MongoDB ids, otherwise `400 VALIDATION_ERROR` on the id field.
+
+### Categories
+
+| Endpoint | Body | Response |
+|---|---|---|
+| `GET /api/v1/admin/categories` | — | `200` array of categories, active and inactive, sorted by `displayOrder` and then `name` |
+| `POST /api/v1/admin/categories` | `{ slug, name, description?, imageUrl?, displayOrder, active }` | `201`, `Location: /api/v1/admin/categories/{id}` |
+| `PUT /api/v1/admin/categories/{categoryId}` | `{ name, description?, imageUrl?, displayOrder }` | `200`. Replaces these four fields; an omitted `description` or `imageUrl` is cleared. The slug and the active status are not changed here. |
+| `PATCH /api/v1/admin/categories/{categoryId}/status` | `{ active }` | `200` |
+
+Each category is `{ id, slug, name, description, imageUrl, displayOrder, active, productCount, activeProductCount, createdAt, updatedAt }`, where `productCount` counts all products in the category and `activeProductCount` only the active ones. `displayOrder` must be a whole number of at least `0`.
+
+A category that still has active products cannot be deactivated (`409 CATEGORY_HAS_ACTIVE_PRODUCTS`): deactivate those products or move them to another category first. A category with only inactive products can be deactivated. Renaming a category changes the storefront at once, because products reference categories by id.
+
+| Status | `code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | Malformed id, slug, name, description, image URL, display order, missing `active`, or a malformed body |
+| 401 | `AUTHENTICATION_REQUIRED` | No token, or a token whose user is not an active `ADMIN` |
+| 403 | `ACCESS_DENIED` | Safety net for tokens without the `ADMIN` role |
+| 404 | `CATEGORY_NOT_FOUND` | Unknown category id |
+| 409 | `CATEGORY_SLUG_EXISTS` | Another category already uses the slug |
+| 409 | `CATEGORY_HAS_ACTIVE_PRODUCTS` | Deactivating a category that still has active products |
 
 ## Customer accounts
 

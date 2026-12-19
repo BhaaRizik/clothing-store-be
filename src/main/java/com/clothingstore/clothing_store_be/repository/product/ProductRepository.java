@@ -5,9 +5,16 @@ import org.springframework.data.mongodb.repository.MongoRepository;
 
 import java.util.Optional;
 
-public interface ProductRepository extends MongoRepository<Product, String>, ProductRepositoryCustom {
+public interface ProductRepository extends MongoRepository<Product, String>, ProductRepositoryCustom,
+        ProductAdminRepository {
 
     Optional<Product> findBySlugAndActiveTrue(String slug);
 
     Optional<Product> findByIdAndActiveTrue(String id);
+
+    long countByCategoryId(String categoryId);
+
+    long countByCategoryIdAndActiveTrue(String categoryId);
+
+    boolean existsByCategoryIdAndActiveTrue(String categoryId);
 }

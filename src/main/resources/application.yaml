@@ -27,6 +27,10 @@ app:
     filters:
       max-selected-values: 20
       size-order: [XS, S, M, L, XL, XXL]
+    content:
+      max-name-length: ${CATALOG_MAX_NAME_LENGTH:200}
+      max-description-length: ${CATALOG_MAX_DESCRIPTION_LENGTH:5000}
+      max-image-url-length: ${CATALOG_MAX_IMAGE_URL_LENGTH:2048}
   account:
     orders:
       pagination:

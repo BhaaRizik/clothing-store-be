@@ -6,9 +6,13 @@ import org.springframework.data.mongodb.repository.MongoRepository;
 import java.util.List;
 import java.util.Optional;
 
-public interface CategoryRepository extends MongoRepository<Category, String> {
+public interface CategoryRepository extends MongoRepository<Category, String>, CategoryAdminRepository {
 
     List<Category> findByActiveTrueOrderByDisplayOrderAscNameAsc();
 
     Optional<Category> findBySlugAndActiveTrue(String slug);
+
+    List<Category> findAllByOrderByDisplayOrderAscNameAsc();
+
+    boolean existsBySlug(String slug);
 }

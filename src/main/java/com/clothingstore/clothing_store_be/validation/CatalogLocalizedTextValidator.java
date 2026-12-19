@@ -73,8 +73,9 @@ public class CatalogLocalizedTextValidator implements ConstraintValidator<Catalo
 
     private int findMaxLength() {
         return switch (kind) {
-            case NAME -> catalogContentProperties.maxNameLength();
+            case NAME, COLOR_NAME -> catalogContentProperties.maxNameLength();
             case DESCRIPTION -> catalogContentProperties.maxDescriptionLength();
+            case IMAGE_ALT -> catalogContentProperties.maxImageAltLength();
         };
     }
 }

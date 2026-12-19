@@ -19,7 +19,7 @@ import static org.mockito.Mockito.when;
 class CatalogImageUrlValidatorTest {
 
     private final CatalogImageUrlValidator catalogImageUrlValidator =
-            new CatalogImageUrlValidator(new CatalogContentProperties(200, 5000, 60, 100));
+            new CatalogImageUrlValidator(new CatalogContentProperties(200, 5000, 60, 100, 300, 20));
 
     private ConstraintValidatorContext context;
     private ConstraintViolationBuilder violationBuilder;

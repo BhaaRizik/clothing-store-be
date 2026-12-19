@@ -14,4 +14,8 @@ public final class AdminCatalogConstants {
     public static final String ADMIN_PRODUCT_PATH = "/{productId}";
     public static final String ADMIN_PRODUCT_STATUS_PATH = ADMIN_PRODUCT_PATH + "/status";
     public static final String ADMIN_PRODUCT_LOCATION_FORMAT = ADMIN_PRODUCTS_PATH + "/%s";
+    public static final String ADMIN_PRODUCT_VARIANTS_PATH = ADMIN_PRODUCTS_PATH + ADMIN_PRODUCT_PATH + "/variants";
+    public static final String ADMIN_PRODUCT_VARIANT_PATH = "/{variantId}";
+    public static final String ADMIN_PRODUCT_VARIANT_STATUS_PATH = ADMIN_PRODUCT_VARIANT_PATH + "/status";
+    public static final String ADMIN_PRODUCT_VARIANT_LOCATION_FORMAT = ADMIN_PRODUCTS_PATH + "/%s/variants/%s";
 }

@@ -32,6 +32,11 @@ app:
       max-description-length: ${CATALOG_MAX_DESCRIPTION_LENGTH:5000}
       max-image-url-length: ${CATALOG_MAX_IMAGE_URL_LENGTH:2048}
       max-brand-length: ${CATALOG_MAX_BRAND_LENGTH:100}
+      max-image-alt-length: ${CATALOG_MAX_IMAGE_ALT_LENGTH:300}
+      max-images-per-product: ${CATALOG_MAX_IMAGES_PER_PRODUCT:20}
+    variants:
+      allowed-sizes: ${CATALOG_ALLOWED_SIZES:XS,S,M,L,XL,XXL,35,36,37,38,39,40,41,42,43,44,45,46,47}
+      max-sku-length: ${CATALOG_MAX_SKU_LENGTH:64}
   account:
     orders:
       pagination:

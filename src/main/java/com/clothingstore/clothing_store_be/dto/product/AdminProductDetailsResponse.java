@@ -14,6 +14,8 @@ public record AdminProductDetailsResponse(
         @Schema(description = "Description in every stored language") Map<String, String> description,
         String categoryId,
         String brand,
+        @Schema(description = "Images in display order; the first one is the primary image")
+        List<AdminProductImageResponse> images,
         Money basePrice,
         @Schema(description = "Sale price, or null when the product is not on sale") Money salePrice,
         boolean active,

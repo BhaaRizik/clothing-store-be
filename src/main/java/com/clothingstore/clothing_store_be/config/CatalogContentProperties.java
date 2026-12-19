@@ -10,5 +10,7 @@ public record CatalogContentProperties(
         @Positive int maxNameLength,
         @Positive int maxDescriptionLength,
         @Positive int maxImageUrlLength,
-        @Positive int maxBrandLength) {
+        @Positive int maxBrandLength,
+        @Positive int maxImageAltLength,
+        @Positive int maxImagesPerProduct) {
 }

@@ -138,4 +138,18 @@ public final class ValidationConstants {
     public static final String PRICE_DIGITS_MESSAGE = "must have at most 8 integer digits and 2 fraction digits";
     public static final String SALE_PRICE_MESSAGE = "must be lower than basePrice";
     public static final String SALE_PRICE_FIELD = "salePrice";
+    public static final String MAX_IMAGES_MESSAGE = "must list at most the configured number of images";
+    public static final String MAX_IMAGES_MESSAGE_FORMAT = "must list at most %d images";
+    public static final String VARIANT_SIZE_MESSAGE = "must be one of the configured sizes";
+    public static final String VARIANT_SIZE_MESSAGE_FORMAT = "must be one of: %s";
+    public static final String SKU_REGEX = "[A-Z0-9]+(-[A-Z0-9]+)*";
+    public static final Pattern SKU_PATTERN = Pattern.compile(SKU_REGEX);
+    public static final String SKU_MESSAGE =
+            "must be uppercase letters and digits in hyphen-separated groups of at most the configured length";
+    public static final String SKU_MESSAGE_FORMAT =
+            "must be uppercase letters and digits in hyphen-separated groups of at most %d characters";
+    public static final String COLOR_CODE_MESSAGE =
+            "must be a lowercase kebab-case color code of at most 50 characters";
+    public static final String HEX_COLOR_REGEX = "#[0-9A-Fa-f]{6}";
+    public static final String HEX_COLOR_MESSAGE = "must be a hex color like #1E3A8A";
 }

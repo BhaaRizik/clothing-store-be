@@ -16,4 +16,10 @@ public interface ProductVariantRepository extends MongoRepository<ProductVariant
     List<ProductVariant> findByProductIdOrderByDisplayOrderAscIdAsc(String productId);
 
     boolean existsByProductIdAndActiveTrue(String productId);
+
+    Optional<ProductVariant> findByIdAndProductId(String id, String productId);
+
+    boolean existsBySku(String sku);
+
+    boolean existsBySkuAndIdNot(String sku, String id);
 }

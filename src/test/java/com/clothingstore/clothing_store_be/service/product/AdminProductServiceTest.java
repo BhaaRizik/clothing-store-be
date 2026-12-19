@@ -7,6 +7,7 @@ import com.clothingstore.clothing_store_be.dto.common.PageResponse;
 import com.clothingstore.clothing_store_be.dto.common.UpdateActiveStatusRequest;
 import com.clothingstore.clothing_store_be.dto.product.AdminProductCreateRequest;
 import com.clothingstore.clothing_store_be.dto.product.AdminProductDetailsResponse;
+import com.clothingstore.clothing_store_be.dto.product.AdminProductImageRequest;
 import com.clothingstore.clothing_store_be.dto.product.AdminProductSummaryResponse;
 import com.clothingstore.clothing_store_be.dto.product.AdminProductUpdateRequest;
 import com.clothingstore.clothing_store_be.exception.category.CategoryNotFoundException;
@@ -23,6 +24,7 @@ import com.clothingstore.clothing_store_be.model.product.AdminProductFilter;
 import com.clothingstore.clothing_store_be.model.product.Product;
 import com.clothingstore.clothing_store_be.model.product.ProductColor;
 import com.clothingstore.clothing_store_be.model.product.ProductDetailsUpdate;
+import com.clothingstore.clothing_store_be.model.product.ProductImage;
 import com.clothingstore.clothing_store_be.model.product.ProductVariant;
 import com.clothingstore.clothing_store_be.model.product.ProductVariantStats;
 import com.clothingstore.clothing_store_be.repository.category.CategoryRepository;
@@ -69,6 +71,8 @@ class AdminProductServiceTest {
     private static final I18nProperties I18N = new I18nProperties(
             List.of(Locale.of("he"), Locale.ENGLISH, Locale.of("ar")), Locale.ENGLISH);
     private static final StoreProperties STORE = new StoreProperties("ILS");
+    private static final AdminProductImageRequest IMAGE_REQUEST =
+            new AdminProductImageRequest("/images/catalog/shirt.svg", null, "blue");
 
     private final ProductRepository productRepository = mock(ProductRepository.class);
     private final ProductVariantRepository productVariantRepository = mock(ProductVariantRepository.class);
@@ -103,12 +107,12 @@ class AdminProductServiceTest {
     }
 
     private static AdminProductCreateRequest createRequest() {
-        return new AdminProductCreateRequest("shirt", NAME, null, CATEGORY_ID, null, new BigDecimal("129.90"),
+        return new AdminProductCreateRequest("shirt", NAME, null, CATEGORY_ID, null, List.of(), new BigDecimal("129.90"),
                 new BigDecimal("99.90"), true);
     }
 
     private static AdminProductUpdateRequest updateRequest(String categoryId) {
-        return new AdminProductUpdateRequest(NAME, Map.of("en", "Linen"), categoryId, "Acme",
+        return new AdminProductUpdateRequest(NAME, Map.of("en", "Linen"), categoryId, "Acme", List.of(IMAGE_REQUEST),
                 new BigDecimal("150.00"), null, false);
     }
 
@@ -191,7 +195,7 @@ class AdminProductServiceTest {
 
         ArgumentCaptor<Product> inserted = ArgumentCaptor.forClass(Product.class);
         verify(productRepository).insert(inserted.capture());
-        assertThat(inserted.getValue()).isEqualTo(new Product(null, "shirt", NAME, Map.of(), CATEGORY_ID, null, null,
+        assertThat(inserted.getValue()).isEqualTo(new Product(null, "shirt", NAME, Map.of(), CATEGORY_ID, null, List.of(),
                 new BigDecimal("129.90"), new BigDecimal("99.90"), false, true, NOW, NOW));
         assertThat(created.active()).isFalse();
         assertThat(created.featured()).isTrue();
@@ -230,7 +234,8 @@ class AdminProductServiceTest {
         adminProductService.updateProduct(PRODUCT_ID, updateRequest(OTHER_CATEGORY_ID), ADMIN_ID);
 
         verify(productRepository).updateProductDetails(PRODUCT_ID, new ProductDetailsUpdate(NAME,
-                Map.of("en", "Linen"), OTHER_CATEGORY_ID, "Acme", new BigDecimal("150.00"), null, false, NOW));
+                Map.of("en", "Linen"), OTHER_CATEGORY_ID, "Acme", List.of(new ProductImage("/images/catalog/shirt.svg",
+                Map.of(), "blue")), new BigDecimal("150.00"), null, false, NOW));
     }
 
     @Test

@@ -45,6 +45,7 @@ public class ProductAdminRepositoryImpl implements ProductAdminRepository {
                 .set(DocumentFieldConstants.DESCRIPTION, productDetailsUpdate.description())
                 .set(DocumentFieldConstants.CATEGORY_ID, new ObjectId(productDetailsUpdate.categoryId()))
                 .set(DocumentFieldConstants.BRAND, productDetailsUpdate.brand())
+                .set(DocumentFieldConstants.IMAGES, productDetailsUpdate.images())
                 .set(DocumentFieldConstants.BASE_PRICE, new Decimal128(productDetailsUpdate.basePrice()))
                 .set(DocumentFieldConstants.SALE_PRICE, Optional.ofNullable(productDetailsUpdate.salePrice())
                         .map(Decimal128::new)

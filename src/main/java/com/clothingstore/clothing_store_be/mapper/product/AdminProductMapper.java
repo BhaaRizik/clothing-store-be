@@ -5,6 +5,8 @@ import com.clothingstore.clothing_store_be.config.StoreProperties;
 import com.clothingstore.clothing_store_be.dto.common.PageResponse;
 import com.clothingstore.clothing_store_be.dto.product.AdminProductCreateRequest;
 import com.clothingstore.clothing_store_be.dto.product.AdminProductDetailsResponse;
+import com.clothingstore.clothing_store_be.dto.product.AdminProductImageRequest;
+import com.clothingstore.clothing_store_be.dto.product.AdminProductImageResponse;
 import com.clothingstore.clothing_store_be.dto.product.AdminProductSummaryResponse;
 import com.clothingstore.clothing_store_be.dto.product.AdminProductUpdateRequest;
 import com.clothingstore.clothing_store_be.mapper.common.LocalizedTextMapper;
@@ -13,6 +15,7 @@ import com.clothingstore.clothing_store_be.model.category.Category;
 import com.clothingstore.clothing_store_be.model.product.AdminProductFilter;
 import com.clothingstore.clothing_store_be.model.product.Product;
 import com.clothingstore.clothing_store_be.model.product.ProductDetailsUpdate;
+import com.clothingstore.clothing_store_be.model.product.ProductImage;
 import com.clothingstore.clothing_store_be.model.product.ProductVariant;
 import com.clothingstore.clothing_store_be.model.product.ProductVariantStats;
 import org.mapstruct.BeanMapping;
@@ -20,6 +23,7 @@ import org.mapstruct.Context;
 import org.mapstruct.InjectionStrategy;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
+import org.mapstruct.Named;
 import org.mapstruct.NullValueMappingStrategy;
 import org.springframework.data.domain.Page;
 
@@ -39,7 +43,6 @@ public interface AdminProductMapper {
     AdminProductFilter toAdminProductFilter(String q, String categoryId, Boolean active);
 
     @Mapping(target = "id", ignore = true)
-    @Mapping(target = "images", ignore = true)
     @Mapping(target = "active", constant = "false")
     @Mapping(target = "name", source = "createRequest.name", qualifiedByName = "toLocalizedTextOrEmpty")
     @Mapping(target = "description", source = "createRequest.description", qualifiedByName = "toLocalizedTextOrEmpty")
@@ -58,6 +61,7 @@ public interface AdminProductMapper {
     @Mapping(target = "description", source = "product.description", qualifiedByName = "toLocalizedTextOrEmpty")
     @Mapping(target = "categoryId", source = "product.categoryId")
     @Mapping(target = "brand", source = "product.brand")
+    @Mapping(target = "images", source = "product.images", qualifiedByName = "toAdminProductImageResponses")
     @Mapping(target = "basePrice", source = "product.basePrice")
     @Mapping(target = "salePrice", source = "product.salePrice")
     @Mapping(target = "active", source = "product.active")
@@ -103,5 +107,20 @@ public interface AdminProductMapper {
                         variantStatsByProductId.get(product.id()), storeProperties, locale, i18nProperties))
                 .toList();
         return toAdminProductSummaryPage(productPage, items);
+    }
+
+    @Mapping(target = "alt", source = "alt", qualifiedByName = "toLocalizedTextOrEmpty")
+    ProductImage toProductImage(AdminProductImageRequest imageRequest);
+
+    @Mapping(target = "alt", source = "alt", qualifiedByName = "toLocalizedTextOrEmpty")
+    AdminProductImageResponse toAdminProductImageResponse(ProductImage productImage);
+
+    @Named("toAdminProductImageResponses")
+    default List<AdminProductImageResponse> toAdminProductImageResponses(List<ProductImage> productImages) {
+        return Optional.ofNullable(productImages)
+                .orElseGet(List::of)
+                .stream()
+                .map(this::toAdminProductImageResponse)
+                .toList();
     }
 }

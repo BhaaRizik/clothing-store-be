@@ -58,6 +58,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "app.admin.products.pagination.max-page-size=5",
         "app.admin.products.pagination.default-page-size=4",
         "app.catalog.content.max-brand-length=5",
+        "app.catalog.content.max-images-per-product=2",
+        "app.catalog.content.max-image-alt-length=5",
         "app.catalog.search.max-query-length=10"})
 class AdminProductControllerTest {
 
@@ -67,7 +69,7 @@ class AdminProductControllerTest {
     private static final String ADMIN_ID = "650000000000000000000001";
     private static final Map<String, String> NAME = Map.of("he", "חולצה", "en", "Shirt", "ar", "قميص");
     private static final AdminProductDetailsResponse DETAILS = new AdminProductDetailsResponse(PRODUCT_ID, "shirt",
-            NAME, Map.of(), CATEGORY_ID, "Acme", new Money("129.90", "ILS"), null, false, true,
+            NAME, Map.of(), CATEGORY_ID, "Acme", List.of(), new Money("129.90", "ILS"), null, false, true,
             Instant.parse("2026-12-01T10:00:00Z"), Instant.parse("2026-12-01T10:00:00Z"), List.of());
 
     @Autowired
@@ -88,7 +90,8 @@ class AdminProductControllerTest {
 
     private static String createBody(String overrides) {
         return "{\"slug\":\"shirt\",\"name\":{\"he\":\"חולצה\",\"en\":\"Shirt\",\"ar\":\"قميص\"},"
-                + "\"categoryId\":\"" + CATEGORY_ID + "\",\"basePrice\":129.90,\"salePrice\":null,\"featured\":true"
+                + "\"categoryId\":\"" + CATEGORY_ID + "\",\"images\":[],\"basePrice\":129.90,\"salePrice\":null,"
+                + "\"featured\":true"
                 + overrides + "}";
     }
 
@@ -158,7 +161,7 @@ class AdminProductControllerTest {
     @Test
     void createReturns201WithLocationAndAcceptsPlainDecimalPrices() throws Exception {
         AdminProductCreateRequest request = new AdminProductCreateRequest("shirt", NAME, null, CATEGORY_ID, null,
-                new BigDecimal("129.90"), null, true);
+                List.of(), new BigDecimal("129.90"), null, true);
         when(adminProductService.createProduct(request, ADMIN_ID)).thenReturn(DETAILS);
 
         mockMvc.perform(post(PRODUCTS_PATH).with(admin()).contentType(MediaType.APPLICATION_JSON).content(createBody("")))
@@ -188,7 +191,16 @@ class AdminProductControllerTest {
             ",\"featured\":null|featured",
             ",\"slug\":\"Shirt\"|slug",
             ",\"name\":{\"en\":\"Shirt\"}|name",
-            ",\"description\":{\"de\":\"Hemd\"}|description"})
+            ",\"description\":{\"de\":\"Hemd\"}|description",
+            ",\"images\":null|images",
+            ",\"images\":[{\"url\":\"/images/a.svg\"},{\"url\":\"/images/b.svg\"},{\"url\":\"/images/c.svg\"}]|images",
+            ",\"images\":[null]|images[0]",
+            ",\"images\":[{\"url\":\"javascript:alert(1)\"}]|images[0].url",
+            ",\"images\":[{\"url\":\"http://cdn.example.com/a.jpg\"}]|images[0].url",
+            ",\"images\":[{\"alt\":{\"en\":\"Front\"}}]|images[0].url",
+            ",\"images\":[{\"url\":\"/images/a.svg\",\"alt\":{\"fr\":\"Face\"}}]|images[0].alt",
+            ",\"images\":[{\"url\":\"/images/a.svg\",\"alt\":{\"en\":\"Front view\"}}]|images[0].alt",
+            ",\"images\":[{\"url\":\"/images/a.svg\",\"color\":\"Light Blue\"}]|images[0].color"})
     void invalidCreateBodyIsAValidationError(String overrides, String field) throws Exception {
         mockMvc.perform(post(PRODUCTS_PATH).with(admin()).contentType(MediaType.APPLICATION_JSON)
                         .content(createBody(overrides)))
@@ -198,6 +210,16 @@ class AdminProductControllerTest {
                 .andExpect(jsonPath("$.errors[0].field").value(field));
 
         verifyNoInteractions(adminProductService);
+    }
+
+    @Test
+    void imagesWithHttpsOrImagesPathAltTextAndColorAreAccepted() throws Exception {
+        when(adminProductService.createProduct(any(), eq(ADMIN_ID))).thenReturn(DETAILS);
+
+        mockMvc.perform(post(PRODUCTS_PATH).with(admin()).contentType(MediaType.APPLICATION_JSON)
+                        .content(createBody(",\"images\":[{\"url\":\"https://cdn.example.com/a.jpg\",\"alt\":{\"he\":\"חזית\"},"
+                                + "\"color\":\"light-blue\"},{\"url\":\"/images/catalog/b.svg\"}]")))
+                .andExpect(status().isCreated());
     }
 
     @Test

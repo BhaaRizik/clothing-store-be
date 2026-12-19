@@ -65,6 +65,13 @@ public final class LogMessages {
             "Activation of product {} by admin {} rejected: inactive category or no active variant";
     public static final String ADMIN_PRODUCT_CATEGORY_CHANGE_REJECTED =
             "Update of active product {} by admin {} rejected: the target category is inactive";
+    public static final String ADMIN_VARIANT_CREATED = "Variant {} of product {} created by admin {}";
+    public static final String ADMIN_VARIANT_UPDATED = "Variant {} of product {} updated by admin {}";
+    public static final String ADMIN_VARIANT_STATUS_CHANGED = "Variant {} of product {} active set to {} by admin {}";
+    public static final String ADMIN_VARIANT_OPTIONS_REJECTED =
+            "Variant change on product {} by admin {} rejected: the size and color already exist";
+    public static final String ADMIN_VARIANT_SKU_REJECTED =
+            "Variant change on product {} by admin {} rejected: the SKU already exists";
     public static final String MOCK_PAYMENTS_ACTIVE =
             "Mock payment provider is active: payments are simulated and nothing is charged";
     public static final String CHECKOUT_PAYMENT_AMOUNT_MISMATCH =

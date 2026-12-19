@@ -58,6 +58,10 @@ public final class ErrorMessages {
             "The product can be activated only while its category is active and it has at least one active variant.";
     public static final String PRODUCT_CATEGORY_INACTIVE_DETAIL =
             "An active product cannot be moved to an inactive category. Deactivate the product first.";
+    public static final String VARIANT_NOT_FOUND_DETAIL = "Product variant not found.";
+    public static final String VARIANT_ALREADY_EXISTS_DETAIL =
+            "The product already has a variant with this size and color.";
+    public static final String SKU_EXISTS_DETAIL = "Another variant already uses this SKU.";
     public static final String INVALID_PAYMENT_SIGNATURE_TITLE = "Invalid payment signature";
     public static final String INVALID_PAYMENT_SIGNATURE_DETAIL = "The payment notification could not be verified.";
     public static final String ORDER_NUMBER_GENERATION_FAILED = "Could not generate a unique order number";

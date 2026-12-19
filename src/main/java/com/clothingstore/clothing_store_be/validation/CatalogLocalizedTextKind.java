@@ -7,7 +7,9 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum CatalogLocalizedTextKind {
     NAME(true),
-    DESCRIPTION(false);
+    DESCRIPTION(false),
+    IMAGE_ALT(false),
+    COLOR_NAME(true);
 
     private final boolean requiredInEveryLanguage;
 }

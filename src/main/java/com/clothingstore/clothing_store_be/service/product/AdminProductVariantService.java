@@ -1,0 +1,111 @@
+package com.clothingstore.clothing_store_be.service.product;
+
+import com.clothingstore.clothing_store_be.constants.LogMessages;
+import com.clothingstore.clothing_store_be.dto.common.UpdateActiveStatusRequest;
+import com.clothingstore.clothing_store_be.dto.product.AdminProductVariantCreateRequest;
+import com.clothingstore.clothing_store_be.dto.product.AdminProductVariantResponse;
+import com.clothingstore.clothing_store_be.dto.product.AdminProductVariantUpdateRequest;
+import com.clothingstore.clothing_store_be.exception.product.ProductNotFoundException;
+import com.clothingstore.clothing_store_be.exception.product.SkuExistsException;
+import com.clothingstore.clothing_store_be.exception.product.VariantAlreadyExistsException;
+import com.clothingstore.clothing_store_be.exception.product.VariantNotFoundException;
+import com.clothingstore.clothing_store_be.mapper.product.AdminProductVariantMapper;
+import com.clothingstore.clothing_store_be.model.product.ProductVariant;
+import com.clothingstore.clothing_store_be.repository.product.ProductRepository;
+import com.clothingstore.clothing_store_be.repository.product.ProductVariantRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+
+import java.time.Clock;
+import java.util.Optional;
+import java.util.function.Supplier;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class AdminProductVariantService {
+
+    private final ProductRepository productRepository;
+    private final ProductVariantRepository productVariantRepository;
+    private final AdminProductVariantMapper adminProductVariantMapper;
+    private final Clock clock;
+
+    public AdminProductVariantResponse createVariant(String productId, AdminProductVariantCreateRequest createRequest,
+            String adminUserId) {
+        requireProduct(productId);
+        requireUniqueOptions(productId, Optional.ofNullable(createRequest.size()), createRequest.color().code(),
+                Optional.empty(), adminUserId);
+        if (productVariantRepository.existsBySku(createRequest.sku())) {
+            throw skuConflict(productId, adminUserId);
+        }
+        ProductVariant createdVariant = translateDuplicateSku(productId, adminUserId,
+                () -> productVariantRepository.insert(
+                        adminProductVariantMapper.toProductVariant(productId, createRequest, clock.instant())));
+        log.info(LogMessages.ADMIN_VARIANT_CREATED, createdVariant.id(), productId, adminUserId);
+        return adminProductVariantMapper.toAdminProductVariantResponse(createdVariant);
+    }
+
+    public AdminProductVariantResponse updateVariant(String productId, String variantId,
+            AdminProductVariantUpdateRequest updateRequest, String adminUserId) {
+        requireProduct(productId);
+        requireVariantOfProduct(productId, variantId);
+        requireUniqueOptions(productId, Optional.ofNullable(updateRequest.size()), updateRequest.color().code(),
+                Optional.of(variantId), adminUserId);
+        if (productVariantRepository.existsBySkuAndIdNot(updateRequest.sku(), variantId)) {
+            throw skuConflict(productId, adminUserId);
+        }
+        ProductVariant updatedVariant = translateDuplicateSku(productId, adminUserId,
+                () -> productVariantRepository.updateVariantDetails(productId, variantId,
+                                adminProductVariantMapper.toProductVariantDetailsUpdate(updateRequest, clock.instant()))
+                        .orElseThrow(VariantNotFoundException::new));
+        log.info(LogMessages.ADMIN_VARIANT_UPDATED, variantId, productId, adminUserId);
+        return adminProductVariantMapper.toAdminProductVariantResponse(updatedVariant);
+    }
+
+    public AdminProductVariantResponse updateVariantStatus(String productId, String variantId,
+            UpdateActiveStatusRequest statusRequest, String adminUserId) {
+        requireProduct(productId);
+        boolean active = statusRequest.active();
+        ProductVariant updatedVariant = productVariantRepository.updateVariantActive(productId, variantId, active,
+                        clock.instant())
+                .orElseThrow(VariantNotFoundException::new);
+        log.info(LogMessages.ADMIN_VARIANT_STATUS_CHANGED, variantId, productId, active, adminUserId);
+        return adminProductVariantMapper.toAdminProductVariantResponse(updatedVariant);
+    }
+
+    private void requireProduct(String productId) {
+        if (!productRepository.existsById(productId)) {
+            throw new ProductNotFoundException();
+        }
+    }
+
+    private void requireVariantOfProduct(String productId, String variantId) {
+        if (productVariantRepository.findByIdAndProductId(variantId, productId).isEmpty()) {
+            throw new VariantNotFoundException();
+        }
+    }
+
+    private void requireUniqueOptions(String productId, Optional<String> size, String colorCode,
+            Optional<String> excludedVariantId, String adminUserId) {
+        if (productVariantRepository.existsVariantWithOptions(productId, size, colorCode, excludedVariantId)) {
+            log.info(LogMessages.ADMIN_VARIANT_OPTIONS_REJECTED, productId, adminUserId);
+            throw new VariantAlreadyExistsException();
+        }
+    }
+
+    private ProductVariant translateDuplicateSku(String productId, String adminUserId,
+            Supplier<ProductVariant> variantWrite) {
+        try {
+            return variantWrite.get();
+        } catch (DuplicateKeyException duplicateSku) {
+            throw skuConflict(productId, adminUserId);
+        }
+    }
+
+    private SkuExistsException skuConflict(String productId, String adminUserId) {
+        log.info(LogMessages.ADMIN_VARIANT_SKU_REJECTED, productId, adminUserId);
+        return new SkuExistsException();
+    }
+}

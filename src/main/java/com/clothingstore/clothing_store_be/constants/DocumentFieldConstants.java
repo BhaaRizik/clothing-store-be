@@ -36,4 +36,6 @@ public final class DocumentFieldConstants {
     public static final String ACTIVE_PRODUCT_COUNT = "activeProductCount";
     public static final String VARIANT_COUNT = "variantCount";
     public static final String TOTAL_STOCK = "totalStock";
+    public static final String IMAGES = "images";
+    public static final String SKU = "sku";
 }

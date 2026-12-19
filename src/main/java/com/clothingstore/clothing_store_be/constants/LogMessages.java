@@ -56,6 +56,15 @@ public final class LogMessages {
             "Category creation by admin {} rejected: the slug already exists";
     public static final String ADMIN_CATEGORY_DEACTIVATION_REJECTED =
             "Deactivation of category {} by admin {} rejected: it still has active products";
+    public static final String ADMIN_PRODUCT_CREATED = "Product {} created by admin {}";
+    public static final String ADMIN_PRODUCT_UPDATED = "Product {} updated by admin {}";
+    public static final String ADMIN_PRODUCT_STATUS_CHANGED = "Product {} active set to {} by admin {}";
+    public static final String ADMIN_PRODUCT_SLUG_REJECTED =
+            "Product creation by admin {} rejected: the slug already exists";
+    public static final String ADMIN_PRODUCT_ACTIVATION_REJECTED =
+            "Activation of product {} by admin {} rejected: inactive category or no active variant";
+    public static final String ADMIN_PRODUCT_CATEGORY_CHANGE_REJECTED =
+            "Update of active product {} by admin {} rejected: the target category is inactive";
     public static final String MOCK_PAYMENTS_ACTIVE =
             "Mock payment provider is active: payments are simulated and nothing is charged";
     public static final String CHECKOUT_PAYMENT_AMOUNT_MISMATCH =

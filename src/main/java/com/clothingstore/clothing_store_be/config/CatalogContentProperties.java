@@ -9,5 +9,6 @@ import org.springframework.validation.annotation.Validated;
 public record CatalogContentProperties(
         @Positive int maxNameLength,
         @Positive int maxDescriptionLength,
-        @Positive int maxImageUrlLength) {
+        @Positive int maxImageUrlLength,
+        @Positive int maxBrandLength) {
 }

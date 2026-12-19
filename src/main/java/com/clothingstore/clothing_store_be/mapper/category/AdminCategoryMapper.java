@@ -3,19 +3,20 @@ package com.clothingstore.clothing_store_be.mapper.category;
 import com.clothingstore.clothing_store_be.dto.category.AdminCategoryCreateRequest;
 import com.clothingstore.clothing_store_be.dto.category.AdminCategoryResponse;
 import com.clothingstore.clothing_store_be.dto.category.AdminCategoryUpdateRequest;
+import com.clothingstore.clothing_store_be.mapper.common.LocalizedTextMapper;
 import com.clothingstore.clothing_store_be.model.category.Category;
 import com.clothingstore.clothing_store_be.model.category.CategoryDetailsUpdate;
 import com.clothingstore.clothing_store_be.model.category.CategoryProductCount;
+import org.mapstruct.InjectionStrategy;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
-import org.mapstruct.Named;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-@Mapper(componentModel = "spring")
+@Mapper(componentModel = "spring", injectionStrategy = InjectionStrategy.CONSTRUCTOR, uses = LocalizedTextMapper.class)
 public interface AdminCategoryMapper {
 
     @Mapping(target = "id", source = "category.id")
@@ -51,10 +52,5 @@ public interface AdminCategoryMapper {
                             productCount.map(CategoryProductCount::activeProductCount).orElse(0L));
                 })
                 .toList();
-    }
-
-    @Named("toLocalizedTextOrEmpty")
-    default Map<String, String> toLocalizedTextOrEmpty(Map<String, String> localizedText) {
-        return Optional.ofNullable(localizedText).orElseGet(Map::of);
     }
 }

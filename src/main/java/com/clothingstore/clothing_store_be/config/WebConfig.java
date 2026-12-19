@@ -28,7 +28,7 @@ import tools.jackson.databind.type.LogicalType;
         CartProperties.class, ErrorProperties.class, I18nProperties.class, CheckoutProperties.class,
         AdminOrderPaginationProperties.class,
         AccountOrderPaginationProperties.class, CatalogSearchProperties.class, CatalogFilterProperties.class,
-        CatalogContentProperties.class})
+        CatalogContentProperties.class, AdminProductPaginationProperties.class})
 public class WebConfig implements WebMvcConfigurer {
 
     private final CorsProperties corsProperties;

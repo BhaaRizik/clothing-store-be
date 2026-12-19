@@ -92,9 +92,12 @@ Admin catalog input limits live under `app.catalog.content`, bound to `CatalogCo
 
 | Key | Variable | Default | Meaning |
 |---|---|---|---|
-| `max-name-length` | `CATALOG_MAX_NAME_LENGTH` | `200` | Longest category name, per language |
-| `max-description-length` | `CATALOG_MAX_DESCRIPTION_LENGTH` | `5000` | Longest category description, per language |
+| `max-name-length` | `CATALOG_MAX_NAME_LENGTH` | `200` | Longest category or product name, per language |
+| `max-description-length` | `CATALOG_MAX_DESCRIPTION_LENGTH` | `5000` | Longest category or product description, per language |
 | `max-image-url-length` | `CATALOG_MAX_IMAGE_URL_LENGTH` | `2048` | Longest image URL |
+| `max-brand-length` | `CATALOG_MAX_BRAND_LENGTH` | `100` | Longest product brand |
+
+The admin product list has its own limits under `app.admin.products.pagination`, bound to `AdminProductPaginationProperties` and to the `ADMIN_PRODUCTS_MAX_PAGE`, `ADMIN_PRODUCTS_MAX_PAGE_SIZE` and `ADMIN_PRODUCTS_DEFAULT_PAGE_SIZE` variables: `max-page` `10000`, `max-page-size` `100`, `default-page-size` `20`. All values must be positive or startup fails.
 
 The customer order history (`GET /api/v1/account/orders`) has its own limits under `app.account.orders.pagination`, bound to `AccountOrderPaginationProperties` and to the `ACCOUNT_ORDERS_*` variables, with the same defaults (`10000`, `50`, `20`) and the same error format.
 
@@ -226,6 +229,11 @@ The storefront and guest-cart endpoints are public and need no authentication. E
 | `POST /api/v1/admin/categories` | Admin only. Creates a category. `201` with `Location`. |
 | `PUT /api/v1/admin/categories/{categoryId}` | Admin only. Updates name, description, image and display order. |
 | `PATCH /api/v1/admin/categories/{categoryId}/status` | Admin only. Activates or deactivates a category `{ active }`. |
+| `GET /api/v1/admin/products?q=&categoryId=&active=&page=0&size=20` | Admin only. Paginated product summaries, active and inactive, most recently updated first. |
+| `GET /api/v1/admin/products/{productId}` | Admin only. Product details with every language and all variants and their stock. |
+| `POST /api/v1/admin/products` | Admin only. Creates an inactive product. `201` with `Location`. |
+| `PUT /api/v1/admin/products/{productId}` | Admin only. Updates the product information. |
+| `PATCH /api/v1/admin/products/{productId}/status` | Admin only. Activates or deactivates a product `{ active }`. |
 | `POST /api/v1/auth/customer/register` | Public. Creates a customer account and signs it in. `201` with an access token. |
 | `POST /api/v1/auth/customer/login` | Public. Signs a customer in and returns an access token. |
 | `GET /api/v1/account/me` | Customer only. `{ fullName, email, phone }`. |
@@ -254,7 +262,7 @@ All endpoints accept `Accept-Language` and answer with `Vary: Accept-Language`; 
 
 Money is returned as `{ "amount": "49.90", "currency": "ILS" }`. Errors use RFC 9457 problem details (`application/problem+json`) with `type`, `title`, `status`, `detail` and a stable `code`. The codes are:
 
-- Domain: `CATEGORY_NOT_FOUND`, `PRODUCT_NOT_FOUND`, `CART_NOT_FOUND`, `CART_ITEM_NOT_FOUND`, `VARIANT_UNAVAILABLE`, `INSUFFICIENT_STOCK`, `CART_ITEM_LIMIT_EXCEEDED`, `CART_CONFLICT`, `CART_EMPTY` (409), `CHECKOUT_ITEMS_UNAVAILABLE` (409), `CHECKOUT_TOTAL_CHANGED` (409), `PAYMENT_NOT_FOUND` (404), `PAYMENT_EXPIRED` (409), `ORDER_NOT_FOUND` (404), `EMAIL_ALREADY_REGISTERED` (409), `CATEGORY_SLUG_EXISTS` (409), `CATEGORY_HAS_ACTIVE_PRODUCTS` (409).
+- Domain: `CATEGORY_NOT_FOUND`, `PRODUCT_NOT_FOUND`, `CART_NOT_FOUND`, `CART_ITEM_NOT_FOUND`, `VARIANT_UNAVAILABLE`, `INSUFFICIENT_STOCK`, `CART_ITEM_LIMIT_EXCEEDED`, `CART_CONFLICT`, `CART_EMPTY` (409), `CHECKOUT_ITEMS_UNAVAILABLE` (409), `CHECKOUT_TOTAL_CHANGED` (409), `PAYMENT_NOT_FOUND` (404), `PAYMENT_EXPIRED` (409), `ORDER_NOT_FOUND` (404), `EMAIL_ALREADY_REGISTERED` (409), `CATEGORY_SLUG_EXISTS` (409), `CATEGORY_HAS_ACTIVE_PRODUCTS` (409), `PRODUCT_SLUG_EXISTS` (409), `PRODUCT_NOT_ACTIVATABLE` (409).
 - Security: `AUTHENTICATION_REQUIRED` (401), `ACCESS_DENIED` (403), `INVALID_CREDENTIALS` (401), `TOO_MANY_LOGIN_ATTEMPTS` (429), `INVALID_PAYMENT_SIGNATURE` (401, webhook signature check failed).
 - Request and framework: `VALIDATION_ERROR` (also returned, with an empty `errors` list, when Spring Security's request firewall rejects a URL, for example a path containing an encoded `.`, `%`, line feed or carriage return), `ROUTE_NOT_FOUND` (404), `METHOD_NOT_ALLOWED` (405), `NOT_ACCEPTABLE` (406), `UNSUPPORTED_MEDIA_TYPE` (415).
 - Server: `INTERNAL_ERROR` (500) and `SERVICE_UNAVAILABLE` (503 when MongoDB is unreachable).
@@ -691,6 +699,50 @@ A category that still has active products cannot be deactivated (`409 CATEGORY_H
 | 404 | `CATEGORY_NOT_FOUND` | Unknown category id |
 | 409 | `CATEGORY_SLUG_EXISTS` | Another category already uses the slug |
 | 409 | `CATEGORY_HAS_ACTIVE_PRODUCTS` | Deactivating a category that still has active products |
+
+### Products
+
+| Endpoint | Body | Response |
+|---|---|---|
+| `GET /api/v1/admin/products` | — | `200` page `{ items, page, size, totalItems, totalPages }` |
+| `GET /api/v1/admin/products/{productId}` | — | `200` product details |
+| `POST /api/v1/admin/products` | `{ slug, name, description?, categoryId, brand?, basePrice, salePrice?, featured }` | `201` product details, `Location: /api/v1/admin/products/{id}` |
+| `PUT /api/v1/admin/products/{productId}` | Same fields without `slug` | `200` product details. Replaces these fields; an omitted `description`, `brand` or `salePrice` is cleared. |
+| `PATCH /api/v1/admin/products/{productId}/status` | `{ active }` | `200` product details |
+
+List parameters, all optional and combined with AND:
+
+| Parameter | Default | Rules |
+|---|---|---|
+| `q` | none | Case-insensitive literal text matched against the name in every supported language and the brand; at most `app.catalog.search.max-query-length` (100) characters after trimming |
+| `categoryId` | none | Only products of this category id |
+| `active` | none | `true` or `false` |
+| `page` | `0` | 0..`app.admin.products.pagination.max-page` (10000) |
+| `size` | `default-page-size` (20) | 1..`max-page-size` (100) |
+
+Each item is `{ id, slug, name, categoryId, categoryName, basePrice, salePrice, active, featured, variantCount, totalStock, updatedAt }`, sorted by `updatedAt` descending and then id. `name` and `categoryName` are in the language of `Accept-Language` with the usual fallback. `variantCount` and `totalStock` count every variant, active or not.
+
+The details are `{ id, slug, name, description, categoryId, brand, basePrice, salePrice, active, featured, createdAt, updatedAt, variants }` with every stored language. `variants` lists all variants, active or not, sorted by `displayOrder` and then id: `{ id, sku, size, color { code, name, hexCode }, stockQuantity, active, displayOrder, updatedAt }`.
+
+Prices in request bodies are plain JSON numbers, for example `"basePrice": 129.90, "salePrice": null`; responses keep the `{ amount, currency }` shape. `basePrice` is required, `salePrice` is optional, both must be greater than `0`, at most `99999999.99` and have at most 2 decimals, and `salePrice` must be lower than `basePrice` (error on `salePrice`). `brand`, when sent, must be non-blank and at most `max-brand-length` characters. `featured` is required.
+
+Rules:
+
+- A new product is always created **inactive**. Its category must exist (`404 CATEGORY_NOT_FOUND`), active or not.
+- Activation (`{ "active": true }`) needs an active category and at least one active variant; otherwise `409 PRODUCT_NOT_ACTIVATABLE`. Deactivation is always allowed. Inactive products are hidden from the storefront, and the cart and checkout already reject them.
+- An active product cannot be moved to an inactive category (`409 PRODUCT_NOT_ACTIVATABLE`); deactivate it first. An inactive product can be moved to any existing category.
+- An active product whose variants are all inactive or out of stock stays active and visible in the storefront: out-of-stock variants are listed with `available: false`, inactive variants are not listed, and nothing can be added to the cart. The product is not deactivated automatically.
+- Updates never touch the variants or their stock.
+
+| Status | `code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | Malformed id, slug, category id, name, description, brand, prices, a missing `featured` or `active`, or a malformed body |
+| 401 | `AUTHENTICATION_REQUIRED` | No token, or a token whose user is not an active `ADMIN` |
+| 403 | `ACCESS_DENIED` | Safety net for tokens without the `ADMIN` role |
+| 404 | `PRODUCT_NOT_FOUND` | Unknown product id |
+| 404 | `CATEGORY_NOT_FOUND` | The `categoryId` in the body does not exist |
+| 409 | `PRODUCT_SLUG_EXISTS` | Another product already uses the slug |
+| 409 | `PRODUCT_NOT_ACTIVATABLE` | Activating without an active category or an active variant, or moving an active product to an inactive category |
 
 ## Customer accounts
 

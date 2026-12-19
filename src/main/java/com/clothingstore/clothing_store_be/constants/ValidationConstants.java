@@ -128,4 +128,14 @@ public final class ValidationConstants {
             "must be an https:// URL or a path under /images/ of at most the configured length";
     public static final String IMAGE_URL_MESSAGE_FORMAT =
             "must be an https:// URL or a path under /images/ of at most %d characters";
+    public static final String PRODUCT_ID_FORMAT_MESSAGE = "must be a valid product id";
+    public static final String BRAND_MESSAGE = "must be non-blank and at most the configured number of characters";
+    public static final String BRAND_MESSAGE_FORMAT = "must be non-blank and at most %d characters";
+    public static final String MIN_PRODUCT_PRICE_EXCLUSIVE = "0.00";
+    public static final String MAX_PRODUCT_PRICE = MAX_PRICE_FILTER;
+    public static final int PRICE_INTEGER_DIGITS = 8;
+    public static final int PRICE_FRACTION_DIGITS = 2;
+    public static final String PRICE_DIGITS_MESSAGE = "must have at most 8 integer digits and 2 fraction digits";
+    public static final String SALE_PRICE_MESSAGE = "must be lower than basePrice";
+    public static final String SALE_PRICE_FIELD = "salePrice";
 }

@@ -17,4 +17,6 @@ public interface ProductRepository extends MongoRepository<Product, String>, Pro
     long countByCategoryIdAndActiveTrue(String categoryId);
 
     boolean existsByCategoryIdAndActiveTrue(String categoryId);
+
+    boolean existsBySlug(String slug);
 }

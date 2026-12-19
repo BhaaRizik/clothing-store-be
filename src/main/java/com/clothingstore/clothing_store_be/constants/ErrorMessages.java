@@ -53,6 +53,11 @@ public final class ErrorMessages {
     public static final String CATEGORY_SLUG_EXISTS_DETAIL = "A category with this slug already exists.";
     public static final String CATEGORY_HAS_ACTIVE_PRODUCTS_DETAIL =
             "The category still has active products. Deactivate them or move them to another category first.";
+    public static final String PRODUCT_SLUG_EXISTS_DETAIL = "A product with this slug already exists.";
+    public static final String PRODUCT_NOT_ACTIVATABLE_DETAIL =
+            "The product can be activated only while its category is active and it has at least one active variant.";
+    public static final String PRODUCT_CATEGORY_INACTIVE_DETAIL =
+            "An active product cannot be moved to an inactive category. Deactivate the product first.";
     public static final String INVALID_PAYMENT_SIGNATURE_TITLE = "Invalid payment signature";
     public static final String INVALID_PAYMENT_SIGNATURE_DETAIL = "The payment notification could not be verified.";
     public static final String ORDER_NUMBER_GENERATION_FAILED = "Could not generate a unique order number";

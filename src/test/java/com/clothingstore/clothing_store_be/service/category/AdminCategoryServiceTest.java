@@ -8,6 +8,7 @@ import com.clothingstore.clothing_store_be.exception.category.CategoryHasActiveP
 import com.clothingstore.clothing_store_be.exception.category.CategoryNotFoundException;
 import com.clothingstore.clothing_store_be.exception.category.CategorySlugExistsException;
 import com.clothingstore.clothing_store_be.mapper.category.AdminCategoryMapperImpl;
+import com.clothingstore.clothing_store_be.mapper.common.LocalizedTextMapperImpl;
 import com.clothingstore.clothing_store_be.model.category.Category;
 import com.clothingstore.clothing_store_be.model.category.CategoryDetailsUpdate;
 import com.clothingstore.clothing_store_be.model.category.CategoryProductCount;
@@ -46,7 +47,7 @@ class AdminCategoryServiceTest {
     private final CategoryRepository categoryRepository = mock(CategoryRepository.class);
     private final ProductRepository productRepository = mock(ProductRepository.class);
     private final AdminCategoryService adminCategoryService = new AdminCategoryService(categoryRepository,
-            productRepository, new AdminCategoryMapperImpl(), Clock.fixed(NOW, ZoneOffset.UTC));
+            productRepository, new AdminCategoryMapperImpl(new LocalizedTextMapperImpl()), Clock.fixed(NOW, ZoneOffset.UTC));
 
     private static Category category(String id, String slug, boolean active) {
         return new Category(id, slug, NAME, null, null, "/images/catalog/category-women.svg", 10, active, CREATED_AT,

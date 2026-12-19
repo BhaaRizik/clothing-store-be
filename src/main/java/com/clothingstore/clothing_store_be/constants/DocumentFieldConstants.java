@@ -34,4 +34,6 @@ public final class DocumentFieldConstants {
     public static final String DISPLAY_ORDER = "displayOrder";
     public static final String PRODUCT_COUNT = "productCount";
     public static final String ACTIVE_PRODUCT_COUNT = "activeProductCount";
+    public static final String VARIANT_COUNT = "variantCount";
+    public static final String TOTAL_STOCK = "totalStock";
 }

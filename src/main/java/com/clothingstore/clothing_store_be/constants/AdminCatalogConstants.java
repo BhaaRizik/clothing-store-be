@@ -10,4 +10,8 @@ public final class AdminCatalogConstants {
     public static final String ADMIN_CATEGORY_PATH = "/{categoryId}";
     public static final String ADMIN_CATEGORY_STATUS_PATH = ADMIN_CATEGORY_PATH + "/status";
     public static final String ADMIN_CATEGORY_LOCATION_FORMAT = ADMIN_CATEGORIES_PATH + "/%s";
+    public static final String ADMIN_PRODUCTS_PATH = SecurityConstants.ADMIN_PATH + "/products";
+    public static final String ADMIN_PRODUCT_PATH = "/{productId}";
+    public static final String ADMIN_PRODUCT_STATUS_PATH = ADMIN_PRODUCT_PATH + "/status";
+    public static final String ADMIN_PRODUCT_LOCATION_FORMAT = ADMIN_PRODUCTS_PATH + "/%s";
 }

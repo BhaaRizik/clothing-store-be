@@ -4,6 +4,7 @@ import com.clothingstore.clothing_store_be.config.I18nProperties;
 import com.clothingstore.clothing_store_be.constants.DocumentFieldConstants;
 import com.clothingstore.clothing_store_be.constants.LocalizationConstants;
 import com.clothingstore.clothing_store_be.constants.ProductFilterConstants;
+import com.clothingstore.clothing_store_be.model.product.AdminProductFilter;
 import com.clothingstore.clothing_store_be.model.product.Product;
 import com.clothingstore.clothing_store_be.model.product.ProductFilter;
 import com.clothingstore.clothing_store_be.model.product.ProductPriceRange;
@@ -81,6 +82,24 @@ public class ProductRepositoryCustomImpl implements ProductRepositoryCustom {
                                 .max(ProductFilterConstants.EFFECTIVE_PRICE_FIELD)
                                 .as(ProductFilterConstants.MAX_PRICE_RANGE_FIELD)),
                 ProductPriceRange.class).getUniqueMappedResult());
+    }
+
+    @Override
+    public Page<Product> findProductsByAdminFilter(AdminProductFilter adminProductFilter, Pageable pageable) {
+        List<Product> products = mongoTemplate.find(adminProductQuery(adminProductFilter).with(pageable),
+                Product.class);
+        return PageableExecutionUtils.getPage(products, pageable,
+                () -> mongoTemplate.count(adminProductQuery(adminProductFilter), Product.class));
+    }
+
+    private Query adminProductQuery(AdminProductFilter adminProductFilter) {
+        List<Criteria> criteria = new ArrayList<>();
+        Optional.ofNullable(adminProductFilter.categoryId()).ifPresent(id -> criteria.add(
+                Criteria.where(DocumentFieldConstants.CATEGORY_ID).is(new ObjectId(id))));
+        Optional.ofNullable(adminProductFilter.active()).ifPresent(activeFlag -> criteria.add(
+                Criteria.where(DocumentFieldConstants.ACTIVE).is(activeFlag)));
+        Optional.ofNullable(adminProductFilter.searchTerm()).map(this::searchTermCriteria).ifPresent(criteria::add);
+        return criteria.isEmpty() ? new Query() : Query.query(new Criteria().andOperator(criteria));
     }
 
     private List<Criteria> activeProductCriteria(Optional<String> categoryId, Optional<String> searchTerm) {

@@ -3,6 +3,7 @@ package com.clothingstore.clothing_store_be.mapper.common;
 import com.clothingstore.clothing_store_be.config.I18nProperties;
 import org.mapstruct.Context;
 import org.mapstruct.Mapper;
+import org.mapstruct.Named;
 
 import java.util.Locale;
 import java.util.Map;
@@ -28,5 +29,10 @@ public interface LocalizedTextMapper {
                 .findFirst()
                 .or(() -> translations.values().stream().filter(hasText).findFirst())
                 .orElse(null);
+    }
+
+    @Named("toLocalizedTextOrEmpty")
+    default Map<String, String> toLocalizedTextOrEmpty(Map<String, String> localizedText) {
+        return Optional.ofNullable(localizedText).orElseGet(Map::of);
     }
 }

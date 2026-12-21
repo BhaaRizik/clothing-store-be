@@ -111,4 +111,47 @@ public final class ValidationConstants {
     public static final String SAME_STATUS_TRANSITIONS_MESSAGE = "a fulfillment status must not transition to itself";
     public static final String SAME_STATUS_TRANSITION_MESSAGE_FORMAT = "%s status %s must not transition to itself";
     public static final String FULFILLMENT_TRANSITIONS_PROPERTY = "fulfillmentTransitions";
+    public static final String CATEGORY_ID_FORMAT_MESSAGE = "must be a valid category id";
+    public static final String LOCALIZED_TEXT_MESSAGE = "must hold valid text in the supported languages only";
+    public static final String LOCALIZED_TEXT_MISSING_LANGUAGES_FORMAT =
+            "must have non-blank text for every supported language: %s";
+    public static final String LOCALIZED_TEXT_UNSUPPORTED_LANGUAGES_FORMAT =
+            "must use only the supported languages: %s";
+    public static final String LOCALIZED_TEXT_NULL_VALUE_MESSAGE = "must not contain null text";
+    public static final String LOCALIZED_TEXT_LENGTH_FORMAT = "must be at most %d characters in each language";
+    public static final String LANGUAGE_SEPARATOR = ", ";
+    public static final String IMAGE_URL_REGEX =
+            "https://[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*(:[0-9]{1,5})?(/[^\\s\"'<>\\\\]*)?"
+                    + "|/images/(?!.*\\.\\.)[A-Za-z0-9._~-]+(/[A-Za-z0-9._~-]+)*";
+    public static final Pattern IMAGE_URL_PATTERN = Pattern.compile(IMAGE_URL_REGEX);
+    public static final String IMAGE_URL_MESSAGE =
+            "must be an https:// URL or a path under /images/ of at most the configured length";
+    public static final String IMAGE_URL_MESSAGE_FORMAT =
+            "must be an https:// URL or a path under /images/ of at most %d characters";
+    public static final String PRODUCT_ID_FORMAT_MESSAGE = "must be a valid product id";
+    public static final String BRAND_MESSAGE = "must be non-blank and at most the configured number of characters";
+    public static final String BRAND_MESSAGE_FORMAT = "must be non-blank and at most %d characters";
+    public static final String MIN_PRODUCT_PRICE_EXCLUSIVE = "0.00";
+    public static final String MAX_PRODUCT_PRICE = MAX_PRICE_FILTER;
+    public static final int PRICE_INTEGER_DIGITS = 8;
+    public static final int PRICE_FRACTION_DIGITS = 2;
+    public static final String PRICE_DIGITS_MESSAGE = "must have at most 8 integer digits and 2 fraction digits";
+    public static final String SALE_PRICE_MESSAGE = "must be lower than basePrice";
+    public static final String SALE_PRICE_FIELD = "salePrice";
+    public static final String MAX_IMAGES_MESSAGE = "must list at most the configured number of images";
+    public static final String MAX_IMAGES_MESSAGE_FORMAT = "must list at most %d images";
+    public static final String VARIANT_SIZE_MESSAGE = "must be one of the configured sizes";
+    public static final String VARIANT_SIZE_MESSAGE_FORMAT = "must be one of: %s";
+    public static final String SKU_REGEX = "[A-Z0-9]+(-[A-Z0-9]+)*";
+    public static final Pattern SKU_PATTERN = Pattern.compile(SKU_REGEX);
+    public static final String SKU_MESSAGE =
+            "must be uppercase letters and digits in hyphen-separated groups of at most the configured length";
+    public static final String SKU_MESSAGE_FORMAT =
+            "must be uppercase letters and digits in hyphen-separated groups of at most %d characters";
+    public static final String MAX_STOCK_QUANTITY_MESSAGE = "must be at most the configured maximum stock quantity";
+    public static final String MAX_STOCK_QUANTITY_MESSAGE_FORMAT = "must be at most %d";
+    public static final String COLOR_CODE_MESSAGE =
+            "must be a lowercase kebab-case color code of at most 50 characters";
+    public static final String HEX_COLOR_REGEX = "#[0-9A-Fa-f]{6}";
+    public static final String HEX_COLOR_MESSAGE = "must be a hex color like #1E3A8A";
 }

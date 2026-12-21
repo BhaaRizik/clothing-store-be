@@ -1,5 +1,6 @@
 package com.clothingstore.clothing_store_be.repository.product;
 
+import com.clothingstore.clothing_store_be.model.product.AdminProductFilter;
 import com.clothingstore.clothing_store_be.model.product.Product;
 import com.clothingstore.clothing_store_be.model.product.ProductFilter;
 import com.clothingstore.clothing_store_be.model.product.ProductPriceRange;
@@ -19,4 +20,6 @@ public interface ProductRepositoryCustom {
     List<String> findActiveProductIds(Optional<String> categoryId, Optional<String> searchTerm);
 
     Optional<ProductPriceRange> findEffectivePriceRange(Optional<String> categoryId, Optional<String> searchTerm);
+
+    Page<Product> findProductsByAdminFilter(AdminProductFilter adminProductFilter, Pageable pageable);
 }

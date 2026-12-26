@@ -9,5 +9,5 @@ public final class ProductSortConstants {
     public static final String TIE_BREAKER_PROPERTY = "id";
     public static final String CREATED_AT_PROPERTY = "createdAt";
     public static final String NAME_PROPERTY = "name";
-    public static final String BASE_PRICE_PROPERTY = "basePrice";
+    public static final String EFFECTIVE_PRICE_PROPERTY = "effectivePrice";
 }

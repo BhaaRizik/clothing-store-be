@@ -86,6 +86,23 @@ Values above a maximum return `400 VALIDATION_ERROR` with, for example, `errors:
 
 The admin order list has its own limits under `app.admin.orders.pagination`, bound to `AdminOrderPaginationProperties`: `max-page` `10000`, `max-page-size` `100`, `default-page-size` `20`. All values must be positive or startup fails.
 
+Search and filter limits live under `app.catalog.search` (`max-query-length` `100`, bound to `CatalogSearchProperties`) and `app.catalog.filters` (`max-selected-values` `20` and `size-order` `[XS, S, M, L, XL, XXL]`, bound to `CatalogFilterProperties`).
+
+Admin catalog input limits live under `app.catalog.content`, bound to `CatalogContentProperties`. Every value must be positive or startup fails:
+
+| Key | Variable | Default | Meaning |
+|---|---|---|---|
+| `max-name-length` | `CATALOG_MAX_NAME_LENGTH` | `200` | Longest category or product name, per language |
+| `max-description-length` | `CATALOG_MAX_DESCRIPTION_LENGTH` | `5000` | Longest category or product description, per language |
+| `max-image-url-length` | `CATALOG_MAX_IMAGE_URL_LENGTH` | `2048` | Longest image URL |
+| `max-brand-length` | `CATALOG_MAX_BRAND_LENGTH` | `100` | Longest product brand |
+| `max-image-alt-length` | `CATALOG_MAX_IMAGE_ALT_LENGTH` | `300` | Longest image alternative text, per language |
+| `max-images-per-product` | `CATALOG_MAX_IMAGES_PER_PRODUCT` | `20` | Most images on one product |
+
+Variant rules live under `app.catalog.variants`, bound to `CatalogVariantProperties`: `allowed-sizes` (`CATALOG_ALLOWED_SIZES`, comma-separated, default `XS,S,M,L,XL,XXL,35,36,...,47`; must not be empty), `max-sku-length` (`CATALOG_MAX_SKU_LENGTH`, default `64`, positive) and `max-stock-quantity` (`CATALOG_MAX_STOCK_QUANTITY`, default `1000000`, positive; the highest `stockQuantity` and `expectedStockQuantity` an admin may send, which keeps stock far from integer overflow when checkout restores it).
+
+The admin product list has its own limits under `app.admin.products.pagination`, bound to `AdminProductPaginationProperties` and to the `ADMIN_PRODUCTS_MAX_PAGE`, `ADMIN_PRODUCTS_MAX_PAGE_SIZE` and `ADMIN_PRODUCTS_DEFAULT_PAGE_SIZE` variables: `max-page` `10000`, `max-page-size` `100`, `default-page-size` `20`. All values must be positive or startup fails.
+
 The customer order history (`GET /api/v1/account/orders`) has its own limits under `app.account.orders.pagination`, bound to `AccountOrderPaginationProperties` and to the `ACCOUNT_ORDERS_*` variables, with the same defaults (`10000`, `50`, `20`) and the same error format.
 
 ### Cart limits
@@ -171,6 +188,14 @@ When the app is ready it logs `Clothing Store backend started successfully with 
 
 Integration tests start a throwaway MongoDB with Testcontainers (`@ServiceConnection`). They need a running Docker daemon but no local MongoDB.
 
+Without Docker, run only the unit and slice tests. On Windows, `mvnw.cmd` drops `!` exclusions, so list the test paths instead:
+
+```bash
+./mvnw test "-Dtest=**/controller/**/*Test,**/service/**/*Test,**/mapper/**/*Test,**/validation/*Test,**/util/*Test,**/config/*Test,**/exception/**/*Test" -Dsurefire.failIfNoSpecifiedTests=false
+```
+
+Classes ending in `IntegrationTests` or `RepositoryTests` need Docker and are not included.
+
 ## Code structure
 
 The backend uses a Traditional Layered Architecture under `com.clothingstore.clothing_store_be`:
@@ -204,6 +229,19 @@ The storefront and guest-cart endpoints are public and need no authentication. E
 | `GET /api/v1/admin/orders?page=0&size=20&sort=newest&fulfillmentStatus=&fulfillmentMethod=&orderNumber=&createdFrom=&createdTo=` | Admin only. Paginated order summaries. See [Admin order management](#admin-order-management). |
 | `GET /api/v1/admin/orders/{orderNumber}` | Admin only. Order details with contact, items, totals, payment reference and `allowedNextStatuses`. |
 | `PATCH /api/v1/admin/orders/{orderNumber}/fulfillment-status` | Admin only. Moves the order to the next fulfillment status `{ status, version }`. |
+| `GET /api/v1/admin/categories` | Admin only. Every category, active or not, with all languages and product counts. See [Admin catalog management](#admin-catalog-management). |
+| `POST /api/v1/admin/categories` | Admin only. Creates a category. `201` with `Location`. |
+| `PUT /api/v1/admin/categories/{categoryId}` | Admin only. Updates name, description, image and display order. |
+| `PATCH /api/v1/admin/categories/{categoryId}/status` | Admin only. Activates or deactivates a category `{ active }`. |
+| `GET /api/v1/admin/products?q=&categoryId=&active=&page=0&size=20` | Admin only. Paginated product summaries, active and inactive, most recently updated first. |
+| `GET /api/v1/admin/products/{productId}` | Admin only. Product details with every language and all variants and their stock. |
+| `POST /api/v1/admin/products` | Admin only. Creates an inactive product. `201` with `Location`. |
+| `PUT /api/v1/admin/products/{productId}` | Admin only. Updates the product information. |
+| `PATCH /api/v1/admin/products/{productId}/status` | Admin only. Activates or deactivates a product `{ active }`. |
+| `POST /api/v1/admin/products/{productId}/variants` | Admin only. Adds a variant (SKU, size, color, initial stock). `201` with `Location`. |
+| `PUT /api/v1/admin/products/{productId}/variants/{variantId}` | Admin only. Updates SKU, size, color and display order (never the stock). |
+| `PATCH /api/v1/admin/products/{productId}/variants/{variantId}/status` | Admin only. Activates or deactivates a variant `{ active }`. |
+| `PUT /api/v1/admin/products/{productId}/variants/{variantId}/stock` | Admin only. Sets the stock `{ stockQuantity, expectedStockQuantity }` if it has not changed meanwhile. |
 | `POST /api/v1/auth/customer/register` | Public. Creates a customer account and signs it in. `201` with an access token. |
 | `POST /api/v1/auth/customer/login` | Public. Signs a customer in and returns an access token. |
 | `GET /api/v1/account/me` | Customer only. `{ fullName, email, phone }`. |
@@ -211,7 +249,8 @@ The storefront and guest-cart endpoints are public and need no authentication. E
 | `GET /api/v1/account/orders/{orderNumber}` | Customer only. One of the customer's orders, same body as `GET /api/v1/orders/{orderNumber}`. |
 | `GET /api/v1/categories` | Active categories, sorted by `displayOrder` and then the stored `name` object (English first) |
 | `GET /api/v1/categories/{slug}` | One active category. Returns 404 `CATEGORY_NOT_FOUND` if missing or inactive, and 400 `VALIDATION_ERROR` (field `slug`) if the slug is malformed. |
-| `GET /api/v1/products?category=&featured=&page=0&size=20&sort=newest` | Paginated active product cards. `page` is 0..`max-page` (10000) and `size` is 1..`max-page-size` (50), with `size` defaulting to `default-page-size` (20). `sort` is one of `newest`, `name`, `price_asc`, `price_desc`; `name` sorts by the name in the resolved language (`name.<lang>`), then by the English name for products without that translation, then by id. MongoDB's default binary string order is used, and products without a translation in the resolved language sort first. A malformed `category` returns 400 `VALIDATION_ERROR` (field `category`) and an unknown or inactive one returns 404 `CATEGORY_NOT_FOUND`. |
+| `GET /api/v1/products?category=&featured=&q=&minPrice=&maxPrice=&sizes=&colors=&page=0&size=20&sort=newest` | Paginated active product cards. `page` is 0..`max-page` (10000) and `size` is 1..`max-page-size` (50), with `size` defaulting to `default-page-size` (20). The search and filter parameters are described in [Product search and filters](#product-search-and-filters). `sort` is one of `newest`, `name`, `price_asc`, `price_desc`; `price_asc` and `price_desc` sort by the displayed price (`salePrice` when set, otherwise `basePrice`), then by id; `name` sorts by the name in the resolved language (`name.<lang>`), then by the English name for products without that translation, then by id. MongoDB's default binary string order is used, and products without a translation in the resolved language sort first. A malformed `category` returns 400 `VALIDATION_ERROR` (field `category`) and an unknown or inactive one returns 404 `CATEGORY_NOT_FOUND`. |
+| `GET /api/v1/products/filters?category=&q=` | Filter options (sizes, colors, displayed-price range) for the active products matching `category` and `q`. See [Product search and filters](#product-search-and-filters). |
 | `GET /api/v1/products/{slug}` | Details of one active product, including its active `variants`. Sent with `Cache-Control: no-store`. Returns 404 `PRODUCT_NOT_FOUND` if missing or inactive, and 400 `VALIDATION_ERROR` (field `slug`) if the slug is malformed. |
 | `GET /api/v1/promotions` | Homepage promotions that are live right now, sorted by `displayOrder` and then the stored `title` object. Always returns 200 with a JSON array, which is `[]` when there are none. |
 | `POST /api/v1/cart` | Creates an empty guest cart. `201`, `Location: /api/v1/cart`, body is the cart with its new `id`. |
@@ -231,7 +270,7 @@ All endpoints accept `Accept-Language` and answer with `Vary: Accept-Language`; 
 
 Money is returned as `{ "amount": "49.90", "currency": "ILS" }`. Errors use RFC 9457 problem details (`application/problem+json`) with `type`, `title`, `status`, `detail` and a stable `code`. The codes are:
 
-- Domain: `CATEGORY_NOT_FOUND`, `PRODUCT_NOT_FOUND`, `CART_NOT_FOUND`, `CART_ITEM_NOT_FOUND`, `VARIANT_UNAVAILABLE`, `INSUFFICIENT_STOCK`, `CART_ITEM_LIMIT_EXCEEDED`, `CART_CONFLICT`, `CART_EMPTY` (409), `CHECKOUT_ITEMS_UNAVAILABLE` (409), `CHECKOUT_TOTAL_CHANGED` (409), `PAYMENT_NOT_FOUND` (404), `PAYMENT_EXPIRED` (409), `ORDER_NOT_FOUND` (404), `EMAIL_ALREADY_REGISTERED` (409).
+- Domain: `CATEGORY_NOT_FOUND`, `PRODUCT_NOT_FOUND`, `CART_NOT_FOUND`, `CART_ITEM_NOT_FOUND`, `VARIANT_UNAVAILABLE`, `INSUFFICIENT_STOCK`, `CART_ITEM_LIMIT_EXCEEDED`, `CART_CONFLICT`, `CART_EMPTY` (409), `CHECKOUT_ITEMS_UNAVAILABLE` (409), `CHECKOUT_TOTAL_CHANGED` (409), `PAYMENT_NOT_FOUND` (404), `PAYMENT_EXPIRED` (409), `ORDER_NOT_FOUND` (404), `EMAIL_ALREADY_REGISTERED` (409), `CATEGORY_SLUG_EXISTS` (409), `CATEGORY_HAS_ACTIVE_PRODUCTS` (409), `PRODUCT_SLUG_EXISTS` (409), `PRODUCT_NOT_ACTIVATABLE` (409), `VARIANT_NOT_FOUND` (404), `VARIANT_ALREADY_EXISTS` (409), `SKU_EXISTS` (409), `STOCK_CONFLICT` (409).
 - Security: `AUTHENTICATION_REQUIRED` (401), `ACCESS_DENIED` (403), `INVALID_CREDENTIALS` (401), `TOO_MANY_LOGIN_ATTEMPTS` (429), `INVALID_PAYMENT_SIGNATURE` (401, webhook signature check failed).
 - Request and framework: `VALIDATION_ERROR` (also returned, with an empty `errors` list, when Spring Security's request firewall rejects a URL, for example a path containing an encoded `.`, `%`, line feed or carriage return), `ROUTE_NOT_FOUND` (404), `METHOD_NOT_ALLOWED` (405), `NOT_ACCEPTABLE` (406), `UNSUPPORTED_MEDIA_TYPE` (415).
 - Server: `INTERNAL_ERROR` (500) and `SERVICE_UNAVAILABLE` (503 when MongoDB is unreachable).
@@ -242,6 +281,27 @@ Input formats:
 
 - Category and product slugs (path and the `category` filter) must be lowercase kebab-case (`^[a-z0-9]+(-[a-z0-9]+)*$`) of at most `app.catalog.slug.max-length` (200) characters. A malformed slug is rejected with 400 `VALIDATION_ERROR` on field `slug` or `category`, without a database query. A well-formed slug that does not exist returns 404 `CATEGORY_NOT_FOUND` or `PRODUCT_NOT_FOUND`.
 - Variant ids are 24-character hexadecimal MongoDB ids.
+
+### Product search and filters
+
+`GET /api/v1/products` accepts these optional parameters on top of `category`, `featured`, `page`, `size` and `sort`. Different parameters combine with AND.
+
+| Parameter | Format | Behaviour |
+|---|---|---|
+| `q` | text, at most `app.catalog.search.max-query-length` (100) characters after trimming | Case-insensitive "contains" match on the product name in every supported language (`name.he`, `name.en`, `name.ar`) and on `brand`. The text is matched literally, so `.*`, `(` or `\|` are ordinary characters. Blank means no search. |
+| `minPrice`, `maxPrice` | decimal, 0..99999999.99 | Inclusive bounds on the displayed price (`salePrice` when set, otherwise `basePrice`). `minPrice` greater than `maxPrice` returns 400 on field `minPrice`. |
+| `sizes` | repeated: `sizes=M&sizes=L` | Exact sizes, any of them. At most `app.catalog.filters.max-selected-values` (20) values of at most 20 characters. A single value with commas (`sizes=M,L`) is split by Spring into separate values. |
+| `colors` | repeated: `colors=navy&colors=black` | Color codes, any of them, lowercase kebab-case of at most 50 characters, same maximum count. |
+
+`sizes` and `colors` only match active variants with `stockQuantity > 0`; when both are given, one variant must have a selected size and a selected color. Search uses an escaped regular expression rather than a `$text` index, because a text index cannot match part of a word and handles Hebrew and Arabic poorly; it scans the active products, which is fine for the current catalog size.
+
+`GET /api/v1/products/filters?category=&q=` returns the options for the active products matching `category` and `q` (the other filters are ignored):
+
+```json
+{ "sizes": ["S", "M", "L"], "colors": [{ "code": "navy", "name": "Navy", "hexCode": "#1F2A44" }], "priceRange": { "min": { "amount": "19.90", "currency": "ILS" }, "max": { "amount": "189.00", "currency": "ILS" } } }
+```
+
+Sizes and colors come from active in-stock variants; products without sizes are ignored for `sizes`. Sizes follow `app.catalog.filters.size-order` (`XS, S, M, L, XL, XXL`), then numeric sizes ascending, then the rest alphabetically. Colors are localized with the usual fallback and sorted by localized name. `priceRange` is `null` when nothing matches. A malformed `category` or a too-long `q` returns 400 and an unknown category returns 404 `CATEGORY_NOT_FOUND`.
 
 ### Product details and variants
 
@@ -282,7 +342,7 @@ Variants live in the `product_variants` collection:
 | `displayOrder` | int | ascending sort key; the seed uses `sizeIndex * 10 + colorIndex` so sizes list in size order |
 | `createdAt`, `updatedAt` | date | not returned by the API |
 
-Indexes: `uk_product_variants_sku` (unique) on `{ sku: 1 }` and `ix_product_variants_product_active_order` on `{ productId: 1, active: 1, displayOrder: 1 }`.
+Indexes: `uk_product_variants_sku` (unique) on `{ sku: 1 }`, `uk_product_variants_product_size_color` (unique) on `{ productId: 1, size: 1, "color.code": 1 }` and `ix_product_variants_product_active_order` on `{ productId: 1, active: 1, displayOrder: 1 }`.
 
 Seed data notes: apparel uses sizes S, M, L, XL, XXL with one or two colors and some undefined size/color combinations; shoes use EU sizes 40 to 45; `shoes-canvas-slip-ons` has every variant out of stock; `MEN-CHN-NVY-XXL` is an inactive variant; `acc-classic-sunglasses` and `acc-wool-beanie` are color-only; `acc-leather-belt` is size-only (S, M, L with no color); `acc-silk-scarf` and `acc-canvas-tote-bag` have a single variant with no size and no color.
 
@@ -611,6 +671,131 @@ Statuses and allowed transitions:
 | 404 | `ORDER_NOT_FOUND` | Unknown order number |
 | 409 | `ORDER_STATUS_TRANSITION_NOT_ALLOWED` | `status` is not in the order's allowed next statuses (including the same status and any move from a final status) |
 | 409 | `ORDER_CONFLICT` | `version` is not the stored version, or the order changed while the update was being written. Reload the details and try again. |
+
+## Admin catalog management
+
+All endpoints need an administrator token, answer with `Cache-Control: no-store`, and report errors as `application/problem+json` with a `code`. Nothing in the catalog is ever deleted: categories are only activated or deactivated, so carts and past orders that reference them keep working. Every change is logged at INFO with the entity id and the admin's user id; there is no audit history. Changes write only the edited fields with targeted MongoDB updates, never by replacing a whole document.
+
+Localized text (`name`, `description`) is sent as an object keyed by language code, and the admin endpoints return it the same way, with every stored language:
+
+- `name` is required and must be non-blank in every language of `app.i18n.supported-languages` (`he`, `en`, `ar`).
+- `description` is optional, and so is each of its languages.
+- A key that is not a supported language, a `null` text, or a text longer than its configured limit (see [Pagination limits](#pagination-limits)) returns `400 VALIDATION_ERROR` on that field.
+
+Image URLs must be an absolute `https://` URL or a path under `/images/` (such as `/images/catalog/category-men.svg`). `http:`, `javascript:`, `data:`, protocol-relative `//host` URLs, other paths and paths containing `..` are rejected. Files are not uploaded; the admin enters a URL.
+
+Slugs follow the storefront rule (lowercase kebab-case, at most `app.catalog.slug.max-length` characters) and cannot be changed after creation. Ids in paths must be 24-character hexadecimal MongoDB ids, otherwise `400 VALIDATION_ERROR` on the id field.
+
+### Categories
+
+| Endpoint | Body | Response |
+|---|---|---|
+| `GET /api/v1/admin/categories` | — | `200` array of categories, active and inactive, sorted by `displayOrder` and then `name` |
+| `POST /api/v1/admin/categories` | `{ slug, name, description?, imageUrl?, displayOrder, active }` | `201`, `Location: /api/v1/admin/categories/{id}` |
+| `PUT /api/v1/admin/categories/{categoryId}` | `{ name, description?, imageUrl?, displayOrder }` | `200`. Replaces these four fields; an omitted `description` or `imageUrl` is cleared. The slug and the active status are not changed here. |
+| `PATCH /api/v1/admin/categories/{categoryId}/status` | `{ active }` | `200` |
+
+Each category is `{ id, slug, name, description, imageUrl, displayOrder, active, productCount, activeProductCount, createdAt, updatedAt }`, where `productCount` counts all products in the category and `activeProductCount` only the active ones. `displayOrder` must be a whole number of at least `0`.
+
+A category that still has active products cannot be deactivated (`409 CATEGORY_HAS_ACTIVE_PRODUCTS`): deactivate those products or move them to another category first. A category with only inactive products can be deactivated. Renaming a category changes the storefront at once, because products reference categories by id.
+
+| Status | `code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | Malformed id, slug, name, description, image URL, display order, missing `active`, or a malformed body |
+| 401 | `AUTHENTICATION_REQUIRED` | No token, or a token whose user is not an active `ADMIN` |
+| 403 | `ACCESS_DENIED` | Safety net for tokens without the `ADMIN` role |
+| 404 | `CATEGORY_NOT_FOUND` | Unknown category id |
+| 409 | `CATEGORY_SLUG_EXISTS` | Another category already uses the slug |
+| 409 | `CATEGORY_HAS_ACTIVE_PRODUCTS` | Deactivating a category that still has active products |
+
+### Products
+
+| Endpoint | Body | Response |
+|---|---|---|
+| `GET /api/v1/admin/products` | — | `200` page `{ items, page, size, totalItems, totalPages }` |
+| `GET /api/v1/admin/products/{productId}` | — | `200` product details |
+| `POST /api/v1/admin/products` | `{ slug, name, description?, categoryId, brand?, images, basePrice, salePrice?, featured }` | `201` product details, `Location: /api/v1/admin/products/{id}` |
+| `PUT /api/v1/admin/products/{productId}` | Same fields without `slug` | `200` product details. Replaces these fields; an omitted `description`, `brand` or `salePrice` is cleared. |
+| `PATCH /api/v1/admin/products/{productId}/status` | `{ active }` | `200` product details |
+
+List parameters, all optional and combined with AND:
+
+| Parameter | Default | Rules |
+|---|---|---|
+| `q` | none | Case-insensitive literal text matched against the name in every supported language and the brand; at most `app.catalog.search.max-query-length` (100) characters after trimming |
+| `categoryId` | none | Only products of this category id |
+| `active` | none | `true` or `false` |
+| `page` | `0` | 0..`app.admin.products.pagination.max-page` (10000) |
+| `size` | `default-page-size` (20) | 1..`max-page-size` (100) |
+
+Each item is `{ id, slug, name, categoryId, categoryName, basePrice, salePrice, active, featured, variantCount, totalStock, updatedAt }`, sorted by `updatedAt` descending and then id. `name` and `categoryName` are in the language of `Accept-Language` with the usual fallback. `variantCount` and `totalStock` count every variant, active or not.
+
+The details are `{ id, slug, name, description, categoryId, brand, images, basePrice, salePrice, active, featured, createdAt, updatedAt, variants }` with every stored language. `variants` lists all variants, active or not, sorted by `displayOrder` and then id: `{ id, sku, size, color { code, name, hexCode }, stockQuantity, active, displayOrder, updatedAt }`.
+
+Prices in request bodies are plain JSON numbers, for example `"basePrice": 129.90, "salePrice": null`; responses keep the `{ amount, currency }` shape. `basePrice` is required, `salePrice` is optional, both must be greater than `0`, at most `99999999.99` and have at most 2 decimals, and `salePrice` must be lower than `basePrice` (error on `salePrice`). `brand`, when sent, must be non-blank and at most `max-brand-length` characters. `featured` is required.
+
+Rules:
+
+- A new product is always created **inactive**. Its category must exist (`404 CATEGORY_NOT_FOUND`), active or not.
+- Activation (`{ "active": true }`) needs an active category and at least one active variant; otherwise `409 PRODUCT_NOT_ACTIVATABLE`. Deactivation is always allowed. Inactive products are hidden from the storefront, and the cart and checkout already reject them.
+- An active product cannot be moved to an inactive category (`409 PRODUCT_NOT_ACTIVATABLE`); deactivate it first. An inactive product can be moved to any existing category.
+- An active product whose variants are all inactive or out of stock stays active and visible in the storefront: out-of-stock variants are listed with `available: false`, inactive variants are not listed, and nothing can be added to the cart. The product is not deactivated automatically.
+- Updates never touch the variants or their stock.
+
+| Status | `code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | Malformed id, slug, category id, name, description, brand, images, prices, a missing `featured` or `active`, or a malformed body |
+| 401 | `AUTHENTICATION_REQUIRED` | No token, or a token whose user is not an active `ADMIN` |
+| 403 | `ACCESS_DENIED` | Safety net for tokens without the `ADMIN` role |
+| 404 | `PRODUCT_NOT_FOUND` | Unknown product id |
+| 404 | `CATEGORY_NOT_FOUND` | The `categoryId` in the body does not exist |
+| 409 | `PRODUCT_SLUG_EXISTS` | Another product already uses the slug |
+| 409 | `PRODUCT_NOT_ACTIVATABLE` | Activating without an active category or an active variant, or moving an active product to an inactive category |
+
+### Product images
+
+`images` is required on create and update and replaces the whole list: `[{ url, alt?, color? }]`, in display order (the first image is the primary image on product cards). Send `[]` for no images. At most `max-images-per-product` (20) images; each `url` follows the image URL rule above, `alt` is optional localized text (at most `max-image-alt-length` characters per language), and `color` is an optional lowercase kebab-case color code (the variant color the image shows). Errors are reported on fields such as `images`, `images[0].url` or `images[0].alt`. Images are returned the same way in the details, with every stored `alt` language.
+
+### Variants
+
+| Endpoint | Body | Response |
+|---|---|---|
+| `POST /api/v1/admin/products/{productId}/variants` | `{ sku, size?, color { code, name, hexCode? }, stockQuantity, displayOrder, active }` | `201` variant, `Location: /api/v1/admin/products/{productId}/variants/{variantId}` |
+| `PUT /api/v1/admin/products/{productId}/variants/{variantId}` | `{ sku, size?, color, displayOrder }` | `200` variant. The stock and the active status are never changed here. |
+| `PATCH /api/v1/admin/products/{productId}/variants/{variantId}/status` | `{ active }` | `200` variant |
+
+Each variant is `{ id, sku, size, color { code, name, hexCode }, stockQuantity, active, displayOrder, updatedAt }`.
+
+- `sku` is required, uppercase letters and digits in hyphen-separated groups (`MEN-OXF-BLU-M`), at most `max-sku-length` characters, and unique across all products (`409 SKU_EXISTS`, also when two admins race, through the unique index `uk_product_variants_sku`).
+- `size` is one of `app.catalog.variants.allowed-sizes`, matched exactly (`M`, not `m`), or omitted/`null` for one-size products.
+- `color.code` is required, lowercase kebab-case, at most 50 characters; `color.name` is required in every supported language; `color.hexCode` is optional and must look like `#1E3A8A`.
+- A product has at most one variant per size and color code; a second one returns `409 VARIANT_ALREADY_EXISTS` (two one-size variants of the same color count as duplicates, because a missing `size` is indexed as `null`). The backend checks this before writing, and the unique index `uk_product_variants_product_size_color` on `{ productId, size, color.code }` rejects two simultaneous identical requests; a duplicate key on that index also returns `VARIANT_ALREADY_EXISTS`, while one on `uk_product_variants_sku` returns `SKU_EXISTS`.
+- The index is created at startup by `spring.data.mongodb.auto-index-creation: true`, in every environment, with the database user from `MONGODB_URI` (it needs the `createIndex` permission). Index creation fails if the collection already holds two variants of one product with the same size and color code, and Spring Data then stops the startup with the index error. Before deploying to an environment with existing data, check that this aggregation returns nothing and fix any duplicates it lists: `db.product_variants.aggregate([{ $group: { _id: { productId: "$productId", size: "$size", color: "$color.code" }, count: { $sum: 1 } } }, { $match: { count: { $gt: 1 } } }])`.
+- `stockQuantity` (create only) is a whole number from `0` to `max-stock-quantity`; `displayOrder` is a whole number of at least `0`.
+- A variant id that belongs to another product returns `404 VARIANT_NOT_FOUND`.
+- Deactivating the last active variant of an active product is allowed: the product stays active and visible but has nothing to buy. To hide it, deactivate the product.
+- Variant writes update only the edited fields, so they never overwrite stock that checkout is decrementing at the same time.
+
+| Status | `code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | Malformed ids, SKU, size, color, negative or non-integer stock or display order, a missing `active`, or a malformed body |
+| 404 | `PRODUCT_NOT_FOUND` | Unknown product id |
+| 404 | `VARIANT_NOT_FOUND` | Unknown variant id, or a variant of another product |
+| 409 | `VARIANT_ALREADY_EXISTS` | The product already has a variant with this size and color |
+| 409 | `SKU_EXISTS` | Another variant already uses the SKU |
+
+### Inventory
+
+`PUT /api/v1/admin/products/{productId}/variants/{variantId}/stock` with `{ "stockQuantity": 12, "expectedStockQuantity": 10 }`. Response `200` is the variant with the new stock.
+
+Stock is kept per variant (product + size + color) in `product_variants.stockQuantity`, the same field the storefront `available` flag, the cart and checkout read and that checkout decrements atomically. `expectedStockQuantity` is the value the admin saw when the edit started. The backend writes with one conditional update that matches the variant id, the product id and `stockQuantity == expectedStockQuantity`, so a sale made in the meantime is never overwritten. If nothing matches because the stock changed, the response is `409 STOCK_CONFLICT` with the stored value in `currentStockQuantity`; reload and try again. A variant stored without a `stockQuantity` is treated as `0` (as in the storefront and in the `currentStockQuantity` of a conflict), so `expectedStockQuantity: 0` also matches a missing or `null` stored stock. Setting the stock to `0` is allowed and leaves the variant and the product active (shown as unavailable). Each change is logged at INFO with the old and new stock and the admin's user id.
+
+| Status | `code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | Malformed ids, or a missing, negative, non-integer or above-`max-stock-quantity` `stockQuantity` or `expectedStockQuantity` (the `errors` entry names the field, e.g. `must be at most 1000000`) |
+| 404 | `PRODUCT_NOT_FOUND` | Unknown product id |
+| 404 | `VARIANT_NOT_FOUND` | Unknown variant id, or a variant of another product |
+| 409 | `STOCK_CONFLICT` | The stored stock is no longer `expectedStockQuantity` |
 
 ## Customer accounts
 

@@ -11,6 +11,7 @@ import com.clothingstore.clothing_store_be.mapper.product.ProductMapper;
 import com.clothingstore.clothing_store_be.mapper.product.ProductSortMapper;
 import com.clothingstore.clothing_store_be.model.category.Category;
 import com.clothingstore.clothing_store_be.model.product.Product;
+import com.clothingstore.clothing_store_be.model.product.ProductFilter;
 import com.clothingstore.clothing_store_be.model.product.ProductSort;
 import com.clothingstore.clothing_store_be.model.product.ProductVariant;
 import com.clothingstore.clothing_store_be.repository.product.ProductRepository;
@@ -36,14 +37,16 @@ public class ProductService {
     private final StoreProperties storeProperties;
     private final I18nProperties i18nProperties;
 
-    public PageResponse<ProductCardResponse> listProducts(String categorySlug, Boolean featured, int page, int size,
-            ProductSort sort, Locale locale) {
+    public PageResponse<ProductCardResponse> listProducts(String categorySlug, Boolean featured,
+            ProductFilter productFilter, int page, int size, ProductSort sort, Locale locale) {
         Optional<String> categoryId = Optional.ofNullable(categorySlug)
                 .map(slug -> categoryService.requireActiveCategory(slug).id());
+        Optional<List<String>> variantMatchedProductIds = findVariantMatchedProductIds(productFilter);
         PageRequest pageRequest = PageRequest.of(page, size,
                 productSortMapper.toLocalizedSort(sort, locale, i18nProperties));
         return productMapper.toProductCardPageResponse(
-                productRepository.findActiveProductsByFilters(categoryId, Optional.ofNullable(featured), pageRequest),
+                productRepository.findActiveProductsByFilters(categoryId, Optional.ofNullable(featured), productFilter,
+                        variantMatchedProductIds, pageRequest),
                 storeProperties, locale, i18nProperties);
     }
 
@@ -56,5 +59,14 @@ public class ProductService {
                 .findByProductIdAndActiveTrueOrderByDisplayOrderAscIdAsc(product.id());
         return productMapper.toProductDetailsResponse(product, category, variants, storeProperties, locale,
                 i18nProperties);
+    }
+
+    private Optional<List<String>> findVariantMatchedProductIds(ProductFilter productFilter) {
+        List<String> selectedSizes = Optional.ofNullable(productFilter.sizes()).orElseGet(List::of);
+        List<String> selectedColors = Optional.ofNullable(productFilter.colors()).orElseGet(List::of);
+        if (selectedSizes.isEmpty() && selectedColors.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(productVariantRepository.findProductIdsWithAvailableVariants(selectedSizes, selectedColors));
     }
 }

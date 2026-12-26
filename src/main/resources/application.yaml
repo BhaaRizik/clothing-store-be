@@ -22,6 +22,22 @@ app:
       default-page-size: 20
     slug:
       max-length: 200
+    search:
+      max-query-length: 100
+    filters:
+      max-selected-values: 20
+      size-order: [XS, S, M, L, XL, XXL]
+    content:
+      max-name-length: ${CATALOG_MAX_NAME_LENGTH:200}
+      max-description-length: ${CATALOG_MAX_DESCRIPTION_LENGTH:5000}
+      max-image-url-length: ${CATALOG_MAX_IMAGE_URL_LENGTH:2048}
+      max-brand-length: ${CATALOG_MAX_BRAND_LENGTH:100}
+      max-image-alt-length: ${CATALOG_MAX_IMAGE_ALT_LENGTH:300}
+      max-images-per-product: ${CATALOG_MAX_IMAGES_PER_PRODUCT:20}
+    variants:
+      allowed-sizes: ${CATALOG_ALLOWED_SIZES:XS,S,M,L,XL,XXL,35,36,37,38,39,40,41,42,43,44,45,46,47}
+      max-sku-length: ${CATALOG_MAX_SKU_LENGTH:64}
+      max-stock-quantity: ${CATALOG_MAX_STOCK_QUANTITY:1000000}
   account:
     orders:
       pagination:
@@ -34,6 +50,11 @@ app:
         max-page: 10000
         max-page-size: 100
         default-page-size: 20
+    products:
+      pagination:
+        max-page: ${ADMIN_PRODUCTS_MAX_PAGE:10000}
+        max-page-size: ${ADMIN_PRODUCTS_MAX_PAGE_SIZE:100}
+        default-page-size: ${ADMIN_PRODUCTS_DEFAULT_PAGE_SIZE:20}
   orders:
     fulfillment-transitions:
       DELIVERY:

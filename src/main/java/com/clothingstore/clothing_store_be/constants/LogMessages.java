@@ -49,6 +49,33 @@ public final class LogMessages {
             "Fulfillment status update of order {} by admin {} rejected: {} to {} is not allowed";
     public static final String MOCK_PAYMENT_PER_BOOT_KEY =
             "No mock payment webhook secret configured; using a random per-boot signing key";
+    public static final String ADMIN_CATEGORY_CREATED = "Category {} created by admin {}";
+    public static final String ADMIN_CATEGORY_UPDATED = "Category {} updated by admin {}";
+    public static final String ADMIN_CATEGORY_STATUS_CHANGED = "Category {} active set to {} by admin {}";
+    public static final String ADMIN_CATEGORY_SLUG_REJECTED =
+            "Category creation by admin {} rejected: the slug already exists";
+    public static final String ADMIN_CATEGORY_DEACTIVATION_REJECTED =
+            "Deactivation of category {} by admin {} rejected: it still has active products";
+    public static final String ADMIN_PRODUCT_CREATED = "Product {} created by admin {}";
+    public static final String ADMIN_PRODUCT_UPDATED = "Product {} updated by admin {}";
+    public static final String ADMIN_PRODUCT_STATUS_CHANGED = "Product {} active set to {} by admin {}";
+    public static final String ADMIN_PRODUCT_SLUG_REJECTED =
+            "Product creation by admin {} rejected: the slug already exists";
+    public static final String ADMIN_PRODUCT_ACTIVATION_REJECTED =
+            "Activation of product {} by admin {} rejected: inactive category or no active variant";
+    public static final String ADMIN_PRODUCT_CATEGORY_CHANGE_REJECTED =
+            "Update of active product {} by admin {} rejected: the target category is inactive";
+    public static final String ADMIN_VARIANT_CREATED = "Variant {} of product {} created by admin {}";
+    public static final String ADMIN_VARIANT_UPDATED = "Variant {} of product {} updated by admin {}";
+    public static final String ADMIN_VARIANT_STATUS_CHANGED = "Variant {} of product {} active set to {} by admin {}";
+    public static final String ADMIN_VARIANT_OPTIONS_REJECTED =
+            "Variant change on product {} by admin {} rejected: the size and color already exist";
+    public static final String ADMIN_VARIANT_SKU_REJECTED =
+            "Variant change on product {} by admin {} rejected: the SKU already exists";
+    public static final String ADMIN_VARIANT_STOCK_UPDATED =
+            "Stock of variant {} of product {} changed from {} to {} by admin {}";
+    public static final String ADMIN_VARIANT_STOCK_CONFLICT =
+            "Stock update of variant {} of product {} by admin {} rejected: expected {} but the stock is {}";
     public static final String MOCK_PAYMENTS_ACTIVE =
             "Mock payment provider is active: payments are simulated and nothing is charged";
     public static final String CHECKOUT_PAYMENT_AMOUNT_MISMATCH =

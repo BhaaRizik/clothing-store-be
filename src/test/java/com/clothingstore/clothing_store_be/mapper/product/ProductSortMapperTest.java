@@ -36,7 +36,7 @@ class ProductSortMapperTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"NEWEST, createdAt, DESC", "PRICE_ASC, basePrice, ASC", "PRICE_DESC, basePrice, DESC"})
+    @CsvSource({"NEWEST, createdAt, DESC", "PRICE_ASC, effectivePrice, ASC", "PRICE_DESC, effectivePrice, DESC"})
     void languageNeutralSortsIgnoreTheLocaleAndBreakTiesById(ProductSort productSort, String property,
             Sort.Direction direction) {
         assertThat(productSortMapper.toLocalizedSort(productSort, HEBREW, I18N))

@@ -1,11 +1,13 @@
 package com.clothingstore.clothing_store_be.repository.product;
 
 import com.clothingstore.clothing_store_be.TestcontainersConfiguration;
+import com.clothingstore.clothing_store_be.config.I18nPropertiesTestConfiguration;
 import com.clothingstore.clothing_store_be.config.I18nProperties;
 import com.clothingstore.clothing_store_be.mapper.product.ProductSortMapper;
 import com.clothingstore.clothing_store_be.mapper.product.ProductSortMapperImpl;
 import com.clothingstore.clothing_store_be.model.category.Category;
 import com.clothingstore.clothing_store_be.model.product.Product;
+import com.clothingstore.clothing_store_be.model.product.ProductFilter;
 import com.clothingstore.clothing_store_be.model.product.ProductImage;
 import com.clothingstore.clothing_store_be.model.product.ProductSort;
 import com.clothingstore.clothing_store_be.repository.category.CategoryRepository;
@@ -35,7 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @DataMongoTest
 @ActiveProfiles("test")
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, I18nPropertiesTestConfiguration.class})
 class CatalogRepositoryTests {
 
     @Autowired
@@ -47,6 +49,8 @@ class CatalogRepositoryTests {
 
     private static final I18nProperties I18N = new I18nProperties(
             List.of(Locale.of("he"), Locale.ENGLISH, Locale.of("ar")), Locale.ENGLISH);
+
+    private static final ProductFilter NO_FILTER = new ProductFilter(null, null, null, List.of(), List.of());
 
     private final ProductSortMapper productSortMapper = new ProductSortMapperImpl();
     private final ObjectId menId = new ObjectId();
@@ -116,7 +120,7 @@ class CatalogRepositoryTests {
     @Test
     void findActiveProductsByFiltersCombinesCategoryAndFeatured() {
         Page<Product> page = productRepository.findActiveProductsByFilters(Optional.of(menId.toHexString()),
-                Optional.of(false), PageRequest.of(0, 20, localizedSort(ProductSort.NEWEST)));
+                Optional.of(false), NO_FILTER, Optional.empty(), PageRequest.of(0, 20, localizedSort(ProductSort.NEWEST)));
 
         assertThat(page.getContent()).extracting(Product::slug).containsExactly("men-coat");
         assertThat(page.getTotalElements()).isEqualTo(1);
@@ -129,7 +133,7 @@ class CatalogRepositoryTests {
 
     @Test
     void findActiveProductsByFiltersFiltersByCategoryObjectIdAndExcludesInactive() {
-        Page<Product> page = productRepository.findActiveProductsByFilters(Optional.of(menId.toHexString()), Optional.empty(),
+        Page<Product> page = productRepository.findActiveProductsByFilters(Optional.of(menId.toHexString()), Optional.empty(), NO_FILTER, Optional.empty(),
                 PageRequest.of(0, 20, localizedSort(ProductSort.NEWEST)));
 
         assertThat(page.getContent()).extracting(Product::slug).containsExactly("men-shirt", "men-coat");
@@ -138,15 +142,15 @@ class CatalogRepositoryTests {
 
     @Test
     void findActiveProductsByFiltersFiltersByFeatured() {
-        Page<Product> page = productRepository.findActiveProductsByFilters(Optional.empty(), Optional.of(true), PageRequest.of(0, 20, localizedSort(ProductSort.NAME)));
+        Page<Product> page = productRepository.findActiveProductsByFilters(Optional.empty(), Optional.of(true), NO_FILTER, Optional.empty(), PageRequest.of(0, 20, localizedSort(ProductSort.NAME)));
 
         assertThat(page.getContent()).extracting(Product::slug).containsExactly("men-shirt", "women-dress");
     }
 
     @Test
     void findActiveProductsByFiltersSortsNumericallyByDecimal128PriceAndPaginates() {
-        Page<Product> first = productRepository.findActiveProductsByFilters(Optional.empty(), Optional.empty(), PageRequest.of(0, 2, localizedSort(ProductSort.PRICE_ASC)));
-        Page<Product> second = productRepository.findActiveProductsByFilters(Optional.empty(), Optional.empty(), PageRequest.of(1, 2, localizedSort(ProductSort.PRICE_ASC)));
+        Page<Product> first = productRepository.findActiveProductsByFilters(Optional.empty(), Optional.empty(), NO_FILTER, Optional.empty(), PageRequest.of(0, 2, localizedSort(ProductSort.PRICE_ASC)));
+        Page<Product> second = productRepository.findActiveProductsByFilters(Optional.empty(), Optional.empty(), NO_FILTER, Optional.empty(), PageRequest.of(1, 2, localizedSort(ProductSort.PRICE_ASC)));
 
         assertThat(first.getContent()).extracting(Product::slug).containsExactly("men-shirt", "women-dress");
         assertThat(second.getContent()).extracting(Product::slug).containsExactly("men-coat");

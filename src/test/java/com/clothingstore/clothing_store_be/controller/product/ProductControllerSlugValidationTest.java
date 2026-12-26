@@ -3,11 +3,15 @@ package com.clothingstore.clothing_store_be.controller.product;
 import com.clothingstore.clothing_store_be.config.StoreProperties;
 import com.clothingstore.clothing_store_be.mapper.category.CategoryMapper;
 import com.clothingstore.clothing_store_be.mapper.product.ProductMapper;
+import com.clothingstore.clothing_store_be.mapper.common.LocalizedTextMapperImpl;
+import com.clothingstore.clothing_store_be.mapper.common.MoneyMapperImpl;
+import com.clothingstore.clothing_store_be.mapper.product.ProductFilterMapperImpl;
 import com.clothingstore.clothing_store_be.mapper.product.ProductSortMapperImpl;
 import com.clothingstore.clothing_store_be.repository.category.CategoryRepository;
 import com.clothingstore.clothing_store_be.repository.product.ProductRepository;
 import com.clothingstore.clothing_store_be.repository.product.ProductVariantRepository;
 import com.clothingstore.clothing_store_be.service.category.CategoryService;
+import com.clothingstore.clothing_store_be.service.product.ProductFilterService;
 import com.clothingstore.clothing_store_be.service.product.ProductService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -36,7 +40,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @ActiveProfiles("test")
 @WebMvcTest(ProductController.class)
-@Import({ProductService.class, CategoryService.class, ProductSortMapperImpl.class})
+@Import({ProductService.class, CategoryService.class, ProductSortMapperImpl.class, ProductFilterMapperImpl.class,
+        MoneyMapperImpl.class, LocalizedTextMapperImpl.class})
 @EnableConfigurationProperties(StoreProperties.class)
 class ProductControllerSlugValidationTest {
 
@@ -59,6 +64,9 @@ class ProductControllerSlugValidationTest {
 
     @MockitoBean
     private CategoryMapper categoryMapper;
+
+    @MockitoBean
+    private ProductFilterService productFilterService;
 
     private static void expectSlugValidationError(ResultActions result, String field) throws Exception {
         result.andExpect(status().isBadRequest())
@@ -147,5 +155,15 @@ class ProductControllerSlugValidationTest {
                 .andExpect(jsonPath("$.detail").value("Category not found."));
         verify(categoryRepository).findBySlugAndActiveTrue("archive");
         verifyNoInteractions(productRepository);
+    }
+
+    @ParameterizedTest(name = "category={0}")
+    @ValueSource(strings = {"MEN", "men_shirts", "-men", "{$ne: null}"})
+    void malformedCategoryOnFilterOptionsReturns400OnCategoryField(String category) throws Exception {
+        ResultActions result = mockMvc.perform(get("/api/v1/products/filters").param("category", category));
+
+        expectSlugValidationError(result, "category");
+        verifyNoDatabaseAccess();
+        verifyNoInteractions(productFilterService);
     }
 }

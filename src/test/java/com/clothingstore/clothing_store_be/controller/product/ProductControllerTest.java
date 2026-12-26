@@ -6,13 +6,21 @@ import com.clothingstore.clothing_store_be.dto.common.Money;
 import com.clothingstore.clothing_store_be.dto.common.PageResponse;
 import com.clothingstore.clothing_store_be.dto.product.ProductCardResponse;
 import com.clothingstore.clothing_store_be.dto.product.ProductColorResponse;
+import com.clothingstore.clothing_store_be.dto.product.PriceRangeResponse;
+import com.clothingstore.clothing_store_be.dto.product.ProductColorOptionResponse;
 import com.clothingstore.clothing_store_be.dto.product.ProductDetailsResponse;
+import com.clothingstore.clothing_store_be.dto.product.ProductFiltersResponse;
 import com.clothingstore.clothing_store_be.dto.product.ProductImageResponse;
 import com.clothingstore.clothing_store_be.dto.product.ProductVariantResponse;
 import com.clothingstore.clothing_store_be.exception.category.CategoryNotFoundException;
 import com.clothingstore.clothing_store_be.exception.product.ProductNotFoundException;
+import com.clothingstore.clothing_store_be.mapper.common.LocalizedTextMapperImpl;
+import com.clothingstore.clothing_store_be.mapper.common.MoneyMapperImpl;
+import com.clothingstore.clothing_store_be.mapper.product.ProductFilterMapperImpl;
 import com.clothingstore.clothing_store_be.mapper.product.ProductSortMapperImpl;
+import com.clothingstore.clothing_store_be.model.product.ProductFilter;
 import com.clothingstore.clothing_store_be.model.product.ProductSort;
+import com.clothingstore.clothing_store_be.service.product.ProductFilterService;
 import com.clothingstore.clothing_store_be.service.product.ProductService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -26,8 +34,10 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.IntStream;
 
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
@@ -43,7 +53,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @ActiveProfiles("test")
 @WebMvcTest(ProductController.class)
-@Import(ProductSortMapperImpl.class)
+@Import({ProductSortMapperImpl.class, ProductFilterMapperImpl.class, MoneyMapperImpl.class, LocalizedTextMapperImpl.class})
 class ProductControllerTest {
 
     @Autowired
@@ -52,12 +62,17 @@ class ProductControllerTest {
     @MockitoBean
     private ProductService productService;
 
+    @MockitoBean
+    private ProductFilterService productFilterService;
+
+    private static final ProductFilter NO_FILTER = new ProductFilter(null, null, null, List.of(), List.of());
+
     private static final ProductCardResponse CARD = new ProductCardResponse("p1", "shirt", "Shirt",
             new ImageResponse("http://img/1", "Front"), new Money("49.90", "ILS"), null);
 
     @Test
     void listsProductsWithDefaults() throws Exception {
-        when(productService.listProducts(null, null, 0, 20, ProductSort.NEWEST, Locale.ENGLISH))
+        when(productService.listProducts(null, null, NO_FILTER, 0, 20, ProductSort.NEWEST, Locale.ENGLISH))
                 .thenReturn(new PageResponse<>(List.of(CARD), 0, 20, 1, 1));
 
         mockMvc.perform(get("/api/v1/products"))
@@ -81,7 +96,7 @@ class ProductControllerTest {
 
     @Test
     void passesFiltersPagingAndSort() throws Exception {
-        when(productService.listProducts("men", true, 1, 50, ProductSort.PRICE_DESC, Locale.ENGLISH))
+        when(productService.listProducts("men", true, NO_FILTER, 1, 50, ProductSort.PRICE_DESC, Locale.ENGLISH))
                 .thenReturn(new PageResponse<>(List.of(), 1, 50, 0, 0));
 
         mockMvc.perform(get("/api/v1/products")
@@ -90,19 +105,19 @@ class ProductControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items").isEmpty());
 
-        verify(productService).listProducts("men", true, 1, 50, ProductSort.PRICE_DESC, Locale.ENGLISH);
+        verify(productService).listProducts("men", true, NO_FILTER, 1, 50, ProductSort.PRICE_DESC, Locale.ENGLISH);
     }
 
     @ParameterizedTest
     @CsvSource({"newest, NEWEST", "name, NAME", "price_asc, PRICE_ASC", "price_desc, PRICE_DESC"})
     void mapsEverySortParameterToItsSortOption(String sortParameter, ProductSort expectedSort) throws Exception {
-        when(productService.listProducts(null, null, 0, 20, expectedSort, Locale.ENGLISH))
+        when(productService.listProducts(null, null, NO_FILTER, 0, 20, expectedSort, Locale.ENGLISH))
                 .thenReturn(new PageResponse<>(List.of(), 0, 20, 0, 0));
 
         mockMvc.perform(get("/api/v1/products").param("sort", sortParameter))
                 .andExpect(status().isOk());
 
-        verify(productService).listProducts(null, null, 0, 20, expectedSort, Locale.ENGLISH);
+        verify(productService).listProducts(null, null, NO_FILTER, 0, 20, expectedSort, Locale.ENGLISH);
     }
 
     @ParameterizedTest
@@ -140,7 +155,7 @@ class ProductControllerTest {
 
     @Test
     void unknownCategoryReturns404() throws Exception {
-        when(productService.listProducts(any(), any(), anyInt(), anyInt(), any(), any()))
+        when(productService.listProducts(any(), any(), any(), anyInt(), anyInt(), any(), any()))
                 .thenThrow(new CategoryNotFoundException());
 
         mockMvc.perform(get("/api/v1/products").param("category", "archive"))
@@ -214,5 +229,174 @@ class ProductControllerTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.code").value("PRODUCT_NOT_FOUND"))
                 .andExpect(header().doesNotExist(HttpHeaders.CACHE_CONTROL));
+    }
+
+    @Test
+    void passesNormalizedSearchPriceSizeAndColorFilters() throws Exception {
+        ProductFilter expectedFilter = new ProductFilter("oxford shirt", new BigDecimal("10.01"), new BigDecimal("99.99"),
+                List.of("M", "L"), List.of("navy", "light-blue"));
+        when(productService.listProducts(null, null, expectedFilter, 0, 20, ProductSort.PRICE_ASC, Locale.ENGLISH))
+                .thenReturn(new PageResponse<>(List.of(), 0, 20, 0, 0));
+
+        mockMvc.perform(get("/api/v1/products")
+                        .param("q", "  oxford shirt ")
+                        .param("minPrice", "10.001").param("maxPrice", "99.999")
+                        .param("sizes", "M").param("sizes", "L").param("sizes", "M")
+                        .param("colors", "navy").param("colors", "light-blue")
+                        .param("sort", "price_asc"))
+                .andExpect(status().isOk());
+
+        verify(productService).listProducts(null, null, expectedFilter, 0, 20, ProductSort.PRICE_ASC, Locale.ENGLISH);
+    }
+
+    @Test
+    void blankSearchMeansNoSearch() throws Exception {
+        when(productService.listProducts(null, null, NO_FILTER, 0, 20, ProductSort.NEWEST, Locale.ENGLISH))
+                .thenReturn(new PageResponse<>(List.of(), 0, 20, 0, 0));
+
+        mockMvc.perform(get("/api/v1/products").param("q", "   "))
+                .andExpect(status().isOk());
+
+        verify(productService).listProducts(null, null, NO_FILTER, 0, 20, ProductSort.NEWEST, Locale.ENGLISH);
+    }
+
+    @Test
+    void searchAtTheConfiguredMaximumLengthIsAccepted() throws Exception {
+        String maximumQuery = "a".repeat(100);
+        ProductFilter expectedFilter = new ProductFilter(maximumQuery, null, null, List.of(), List.of());
+        when(productService.listProducts(null, null, expectedFilter, 0, 20, ProductSort.NEWEST, Locale.ENGLISH))
+                .thenReturn(new PageResponse<>(List.of(), 0, 20, 0, 0));
+
+        mockMvc.perform(get("/api/v1/products").param("q", " " + maximumQuery + " "))
+                .andExpect(status().isOk());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "minPrice, -1",
+            "maxPrice, -0.01",
+            "minPrice, abc",
+            "maxPrice, 100000000",
+            "sizes, ' '",
+            "sizes, ABCDEFGHIJKLMNOPQRSTU",
+            "colors, Navy",
+            "colors, navy_blue",
+            "colors, -navy"})
+    void invalidFilterParametersReturn400ValidationError(String param, String value) throws Exception {
+        mockMvc.perform(get("/api/v1/products").param(param, value))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value(param))
+                .andExpect(jsonPath("$.errors[0].message").isNotEmpty());
+
+        verifyNoInteractions(productService);
+    }
+
+    @Test
+    void searchLongerThanTheConfiguredMaximumIsRejected() throws Exception {
+        mockMvc.perform(get("/api/v1/products").param("q", "a".repeat(101)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("q"))
+                .andExpect(jsonPath("$.errors[0].message").value("must be at most 100 characters"));
+
+        verifyNoInteractions(productService);
+    }
+
+    @Test
+    void tooLongColorCodeIsRejected() throws Exception {
+        mockMvc.perform(get("/api/v1/products").param("colors", "a".repeat(51)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("colors"));
+
+        verifyNoInteractions(productService);
+    }
+
+    @Test
+    void moreSelectedSizesThanConfiguredAreRejected() throws Exception {
+        String[] tooManySizes = IntStream.rangeClosed(1, 21).mapToObj(String::valueOf)
+                .toArray(String[]::new);
+
+        mockMvc.perform(get("/api/v1/products").param("sizes", tooManySizes))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("sizes"))
+                .andExpect(jsonPath("$.errors[0].message")
+                        .value("must list at most 20 non-blank sizes of at most 20 characters each"));
+
+        verifyNoInteractions(productService);
+    }
+
+    @Test
+    void minPriceAboveMaxPriceIsReportedOnMinPrice() throws Exception {
+        mockMvc.perform(get("/api/v1/products").param("minPrice", "100").param("maxPrice", "50"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors.length()").value(1))
+                .andExpect(jsonPath("$.errors[0].field").value("minPrice"))
+                .andExpect(jsonPath("$.errors[0].message").value("must be less than or equal to maxPrice"));
+
+        verifyNoInteractions(productService);
+    }
+
+    @Test
+    void equalMinAndMaxPriceAreAccepted() throws Exception {
+        ProductFilter expectedFilter = new ProductFilter(null, new BigDecimal("50.00"), new BigDecimal("50.00"),
+                List.of(), List.of());
+        when(productService.listProducts(null, null, expectedFilter, 0, 20, ProductSort.NEWEST, Locale.ENGLISH))
+                .thenReturn(new PageResponse<>(List.of(), 0, 20, 0, 0));
+
+        mockMvc.perform(get("/api/v1/products").param("minPrice", "50").param("maxPrice", "50"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void returnsProductFilterOptions() throws Exception {
+        when(productFilterService.getProductFilters("men", "shirt", Locale.ENGLISH)).thenReturn(
+                new ProductFiltersResponse(List.of("S", "M"),
+                        List.of(new ProductColorOptionResponse("navy", "Navy", "#1F2A44")),
+                        new PriceRangeResponse(new Money("44.90", "ILS"), new Money("129.00", "ILS"))));
+
+        mockMvc.perform(get("/api/v1/products/filters").param("category", "men").param("q", "shirt"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sizes[0]").value("S"))
+                .andExpect(jsonPath("$.sizes[1]").value("M"))
+                .andExpect(jsonPath("$.colors[0].code").value("navy"))
+                .andExpect(jsonPath("$.colors[0].name").value("Navy"))
+                .andExpect(jsonPath("$.colors[0].hexCode").value("#1F2A44"))
+                .andExpect(jsonPath("$.priceRange.min.amount").value("44.90"))
+                .andExpect(jsonPath("$.priceRange.max.amount").value("129.00"))
+                .andExpect(jsonPath("$.priceRange.max.currency").value("ILS"));
+    }
+
+    @Test
+    void filterOptionsWithoutMatchesHaveNullPriceRange() throws Exception {
+        when(productFilterService.getProductFilters(null, null, Locale.ENGLISH))
+                .thenReturn(new ProductFiltersResponse(List.of(), List.of(), null));
+
+        mockMvc.perform(get("/api/v1/products/filters"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sizes").isEmpty())
+                .andExpect(jsonPath("$.colors").isEmpty())
+                .andExpect(jsonPath("$.priceRange").value(nullValue()));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"category, Men", "q, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"})
+    void invalidFilterOptionParametersReturn400(String param, String value) throws Exception {
+        mockMvc.perform(get("/api/v1/products/filters").param(param, value))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value(param));
+
+        verifyNoInteractions(productFilterService);
+    }
+
+    @Test
+    void filterOptionsForUnknownCategoryReturn404() throws Exception {
+        when(productFilterService.getProductFilters("archive", null, Locale.ENGLISH))
+                .thenThrow(new CategoryNotFoundException());
+
+        mockMvc.perform(get("/api/v1/products/filters").param("category", "archive"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("CATEGORY_NOT_FOUND"));
     }
 }

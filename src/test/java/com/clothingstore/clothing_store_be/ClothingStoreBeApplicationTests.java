@@ -58,45 +58,47 @@ class ClothingStoreBeApplicationTests {
 	}
 
 	@Test
-	void catalogIllustrationsReferencedBySeedDataAreServed() throws Exception {
-		for (String file : new String[] {"men-classic-oxford-shirt.svg", "women-floral-midi-dress.svg",
-				"shoes-chelsea-boots.svg", "acc-classic-sunglasses.svg", "category-men.svg", "category-accessories.svg"}) {
-			mockMvc.perform(get("/images/catalog/" + file))
+	void catalogPhotosReferencedBySeedDataAreServedAsWebp() throws Exception {
+		for (String path : new String[] {"products/men-classic-oxford-shirt-light-blue.webp",
+				"products/women-floral-midi-dress.webp", "products/shoes-chelsea-boots.webp",
+				"products/acc-classic-sunglasses-black.webp", "categories/men.webp", "categories/kids.webp",
+				"promotions/new-season.webp"}) {
+			mockMvc.perform(get("/images/" + path))
 					.andExpect(status().isOk())
-					.andExpect(content().contentTypeCompatibleWith("image/svg+xml"));
+					.andExpect(content().contentTypeCompatibleWith("image/webp"));
 		}
 	}
 
 	@Test
 	void everyImageUrlInSeedScriptHasAMatchingStaticFile() throws Exception {
 		String seed = Files.readString(Path.of("docker/mongo-init/seed.js"));
-		Matcher m = Pattern.compile("/images/catalog/(category-[a-z]+)\\.svg").matcher(seed);
-		int categories = 0;
+		Matcher m = Pattern.compile("'(/images/(?:categories|promotions)/[a-z-]+\\.webp)'").matcher(seed);
+		int categoriesAndPromotions = 0;
 		while (m.find()) {
-			assertThat(Path.of("src/main/resources/static/images/catalog", m.group(1) + ".svg")).exists();
-			categories++;
+			assertThat(Path.of("src/main/resources/static", m.group(1).substring(1))).exists();
+			categoriesAndPromotions++;
 		}
-		assertThat(categories).isEqualTo(4);
-		Matcher products = Pattern.compile("images: img\\('([a-z0-9-]+)'").matcher(seed);
+		assertThat(categoriesAndPromotions).isEqualTo(7);
+		Matcher products = Pattern.compile("productImage\\(\\s*'([a-z0-9-]+)'").matcher(seed);
 		int count = 0;
 		while (products.find()) {
-			assertThat(Path.of("src/main/resources/static/images/catalog", products.group(1) + ".svg")).exists();
+			assertThat(Path.of("src/main/resources/static/images/products", products.group(1) + ".webp")).exists();
 			count++;
 		}
-		assertThat(count).isEqualTo(18);
+		assertThat(count).isEqualTo(15);
 	}
 
 	@Test
-	void colorTaggedCatalogImagesReferencedBySeedScriptAreServedAsSvg() throws Exception {
+	void colorTaggedProductPhotosReferencedBySeedScriptAreServedAsWebp() throws Exception {
 		String seed = Files.readString(Path.of("docker/mongo-init/seed.js"));
 		Matcher calls = Pattern.compile("colorImage\\('([a-z0-9-]+)', '([a-z0-9-]+)', text\\('([^']+)'").matcher(seed);
 		int count = 0;
 		while (calls.find()) {
-			String file = calls.group(1) + "-" + calls.group(2) + ".svg";
+			String file = calls.group(1) + "-" + calls.group(2) + ".webp";
 			assertThat(calls.group(3)).containsIgnoringCase(calls.group(2).replace('-', ' '));
-			mockMvc.perform(get("/images/catalog/" + file))
+			mockMvc.perform(get("/images/products/" + file))
 					.andExpect(status().isOk())
-					.andExpect(content().contentTypeCompatibleWith("image/svg+xml"));
+					.andExpect(content().contentTypeCompatibleWith("image/webp"));
 			count++;
 		}
 		assertThat(count).isEqualTo(14);

@@ -2,6 +2,20 @@ db = db.getSiblingDB('clothing_store');
 
 const text = (en, he, ar) => ({ en: en, he: he, ar: ar });
 
+const promotionImages = {
+  'new-season': {
+    imageUrl: '/images/promotions/new-season.webp',
+    imageAlt: text('Grey wool coat and a leather crossbody bag in an autumn forest',
+      'מעיל צמר אפור ותיק צד מעור ביער סתווי', 'معطف صوفي رمادي وحقيبة جلدية بحزام كتف في غابة خريفية'),
+  },
+  'accessories-edit': {
+    imageUrl: '/images/promotions/accessories-edit.webp',
+    imageAlt: text('Tortoiseshell sunglasses, a beaded bracelet, earrings and a leather wallet on a white background',
+      'משקפי שמש בדוגמת צב, צמיד חרוזים, עגילים וארנק עור על רקע לבן',
+      'نظارة شمسية بنقشة صدف السلحفاة وسوار من الخرز وأقراط ومحفظة جلدية على خلفية بيضاء'),
+  },
+};
+
 if (db.promotions.countDocuments({}) === 0) {
   const promotionCreatedAt = new Date();
   const promotion = (p) => ({
@@ -26,10 +40,8 @@ if (db.promotions.countDocuments({}) === 0) {
       subtitle: text('Discover the new collection of coats, knitwear and dresses.',
         'גלו את הקולקציה החדשה של מעילים, סריגים ושמלות.',
         'اكتشفوا التشكيلة الجديدة من المعاطف والملابس المحبوكة والفساتين.'),
-      imageUrl: '/images/promotions/new-season.svg',
-      imageAlt: text('Layered coats and knitwear from the new season collection in warm autumn tones',
-        'מעילים וסריגים בשכבות מקולקציית העונה החדשה בגוונים סתוויים חמים',
-        'معاطف وملابس محبوكة بإطلالة متعددة الطبقات من تشكيلة الموسم الجديد بألوان خريفية دافئة'),
+      imageUrl: promotionImages['new-season'].imageUrl,
+      imageAlt: promotionImages['new-season'].imageAlt,
       ctaLabel: text('Shop women', 'לקולקציית הנשים', 'تسوّقوا قسم النساء'),
       ctaUrl: '/categories/women',
       displayOrder: 1,
@@ -39,10 +51,8 @@ if (db.promotions.countDocuments({}) === 0) {
       title: text('Accessories edit', 'מבחר אקססוריז', 'مختارات الإكسسوارات'),
       subtitle: text('Finishing touches for every outfit.', 'הנגיעות האחרונות לכל לוק.',
         'لمسات أخيرة تكمّل كل إطلالة.'),
-      imageUrl: '/images/promotions/accessories-edit.svg',
-      imageAlt: text('Sunglasses, a silk scarf and a leather belt arranged on a soft blue background',
-        'משקפי שמש, צעיף משי וחגורת עור מסודרים על רקע כחול רך',
-        'نظارة شمسية ووشاح حريري وحزام جلدي مرتّبة على خلفية زرقاء هادئة'),
+      imageUrl: promotionImages['accessories-edit'].imageUrl,
+      imageAlt: promotionImages['accessories-edit'].imageAlt,
       ctaLabel: text('Shop accessories', 'לקולקציית האקססוריז', 'تسوّقوا الإكسسوارات'),
       ctaUrl: '/categories/accessories',
       displayOrder: 2,
@@ -52,10 +62,8 @@ if (db.promotions.countDocuments({}) === 0) {
       title: text('Archived campaign', 'קמפיין מהארכיון', 'حملة مؤرشفة'),
       subtitle: text('A past campaign that is hidden from the storefront.', 'קמפיין קודם שמוסתר מהחנות.',
         'حملة سابقة مخفية عن واجهة المتجر.'),
-      imageUrl: '/images/promotions/new-season.svg',
-      imageAlt: text('Layered coats and knitwear in warm autumn tones',
-        'מעילים וסריגים בשכבות בגוונים סתוויים חמים',
-        'معاطف وملابس محبوكة بإطلالة متعددة الطبقات بألوان خريفية دافئة'),
+      imageUrl: promotionImages['new-season'].imageUrl,
+      imageAlt: promotionImages['new-season'].imageAlt,
       ctaLabel: null,
       ctaUrl: null,
       displayOrder: 3,
@@ -88,41 +96,43 @@ const colorNames = {
 };
 
 const colorImage = (slug, colorCode, alt) => ({
-  url: `/images/catalog/${slug}-${colorCode}.svg`,
+  url: `/images/products/${slug}-${colorCode}.webp`,
   alt: alt,
   color: colorCode,
 });
 
+const productImage = (slug, alt) => [{ url: `/images/products/${slug}.webp`, alt: alt }];
+
 const colorTaggedImages = {
   'men-classic-oxford-shirt': [
-    colorImage('men-classic-oxford-shirt', 'light-blue', text('Light blue Oxford shirt on a hanger',
-      'חולצת אוקספורד בתכלת על קולב', 'قميص أكسفورد أزرق فاتح على علّاقة')),
-    colorImage('men-classic-oxford-shirt', 'white', text('White Oxford shirt on a hanger',
-      'חולצת אוקספורד לבנה על קולב', 'قميص أكسفورد أبيض على علّاقة')),
+    colorImage('men-classic-oxford-shirt', 'light-blue', text('Man wearing a light blue Oxford shirt',
+      'גבר לובש חולצת אוקספורד בתכלת', 'رجل يرتدي قميص أكسفورد أزرق فاتح')),
+    colorImage('men-classic-oxford-shirt', 'white', text('Man wearing a white Oxford shirt',
+      'גבר לובש חולצת אוקספורד לבנה', 'رجل يرتدي قميص أكسفورد أبيض')),
   ],
   'men-slim-chino-trousers': [
-    colorImage('men-slim-chino-trousers', 'beige', text('Beige slim chino trousers',
-      "מכנסי צ'ינו בגזרה צרה בצבע בז'", 'بنطال تشينو بقصة ضيقة باللون البيج')),
-    colorImage('men-slim-chino-trousers', 'navy', text('Navy slim chino trousers',
-      "מכנסי צ'ינו בגזרה צרה בכחול נייבי", 'بنطال تشينو بقصة ضيقة باللون الكحلي')),
+    colorImage('men-slim-chino-trousers', 'beige', text('Man wearing beige slim chino trousers',
+      "גבר לובש מכנסי צ'ינו בגזרה צרה בצבע בז'", 'رجل يرتدي بنطال تشينو بقصة ضيقة باللون البيج')),
+    colorImage('men-slim-chino-trousers', 'navy', text('Man wearing navy trousers with a matching jacket',
+      "גבר לובש מכנסיים בכחול נייבי עם ז'קט תואם", 'رجل يرتدي بنطالاً كحلياً مع سترة متناسقة')),
   ],
   'women-cable-knit-sweater': [
-    colorImage('women-cable-knit-sweater', 'cream', text('Cream cable knit sweater',
-      'סוודר בסריגת צמות בצבע שמנת', 'كنزة محبوكة بنقشة الضفائر باللون الكريمي')),
-    colorImage('women-cable-knit-sweater', 'grey', text('Grey cable knit sweater',
-      'סוודר בסריגת צמות באפור', 'كنزة محبوكة بنقشة الضفائر باللون الرمادي')),
+    colorImage('women-cable-knit-sweater', 'cream', text('Cream knit sweater held up against a pale wall',
+      'סוודר סרוג בצבע שמנת מוחזק מול קיר בהיר', 'كنزة محبوكة باللون الكريمي مرفوعة أمام جدار فاتح')),
+    colorImage('women-cable-knit-sweater', 'grey', text('Woman wearing a chunky grey knit sweater',
+      'אישה לובשת סוודר סרוג עבה באפור', 'امرأة ترتدي كنزة محبوكة سميكة باللون الرمادي')),
   ],
   'women-ribbed-tank-top': [
     colorImage('women-ribbed-tank-top', 'white', text('White ribbed tank top',
       'גופיית ריב לבנה', 'توب مضلّع بدون أكمام باللون الأبيض')),
-    colorImage('women-ribbed-tank-top', 'black', text('Black ribbed tank top',
-      'גופיית ריב שחורה', 'توب مضلّع بدون أكمام باللون الأسود')),
+    colorImage('women-ribbed-tank-top', 'black', text('Woman wearing a black tank top with jeans',
+      "אישה לובשת גופייה שחורה עם ג'ינס", 'امرأة ترتدي توباً أسود بدون أكمام مع جينز')),
   ],
   'shoes-running-trainers': [
-    colorImage('shoes-running-trainers', 'grey', text('Grey running trainers',
-      'נעלי ריצה אפורות', 'حذاء جري رمادي')),
-    colorImage('shoes-running-trainers', 'black', text('Black running trainers',
-      'נעלי ריצה שחורות', 'حذاء جري أسود')),
+    colorImage('shoes-running-trainers', 'grey', text('Dark grey running trainer with a white sole',
+      'נעל ריצה באפור כהה עם סוליה לבנה', 'حذاء جري رمادي داكن بنعل أبيض')),
+    colorImage('shoes-running-trainers', 'black', text('Black running trainer',
+      'נעל ריצה שחורה', 'حذاء جري أسود')),
   ],
   'acc-wool-beanie': [
     colorImage('acc-wool-beanie', 'grey', text('Grey ribbed wool beanie',
@@ -138,13 +148,57 @@ const colorTaggedImages = {
   ],
 };
 
+const productImages = {
+  'men-wool-blend-overcoat': productImage('men-wool-blend-overcoat', text('Man wearing a charcoal wool overcoat',
+    'גבר לובש מעיל צמר ארוך באפור פחם', 'رجل يرتدي معطفاً صوفياً طويلاً باللون الفحمي')),
+  'men-essential-crew-tee': productImage('men-essential-crew-tee', text('Man wearing a white crew neck T-shirt',
+    'גבר לובש טי-שירט לבנה עם צווארון עגול', 'رجل يرتدي تيشيرت أبيض بياقة دائرية')),
+  'men-lightweight-performance-hooded-windbreaker-jacket-with-packable-pocket': productImage(
+    'men-lightweight-performance-hooded-windbreaker-jacket-with-packable-pocket',
+    text('Man wearing a green hooded jacket outdoors',
+      "גבר לובש ז'קט ירוק עם קפוצ'ון בחוץ", 'رجل يرتدي سترة خضراء بقبعة في الهواء الطلق')),
+  'men-retired-denim-vest': productImage('men-retired-denim-vest', text('Man wearing a hooded denim vest',
+    "גבר לובש וסט ג'ינס עם קפוצ'ון", 'رجل يرتدي صدرية جينز بقبعة')),
+  'women-floral-midi-dress': productImage('women-floral-midi-dress', text('Woman wearing a floral print midi dress',
+    'אישה לובשת שמלת מידי בהדפס פרחוני', 'امرأة ترتدي فستان ميدي بنقشة الزهور')),
+  'women-high-rise-straight-jeans': productImage('women-high-rise-straight-jeans',
+    text('Woman wearing light blue straight leg jeans',
+      "אישה לובשת ג'ינס ברגל ישרה בכחול בהיר", 'امرأة ترتدي جينز بساق مستقيمة باللون الأزرق الفاتح')),
+  'women-silk-blend-blouse': productImage('women-silk-blend-blouse', text('Woman wearing an ivory satin blouse',
+    'אישה לובשת חולצת סאטן בצבע שנהב', 'امرأة ترتدي بلوزة ساتان باللون العاجي')),
+  'women-belted-trench-coat': productImage('women-belted-trench-coat', text('Woman wearing a belted beige trench coat',
+    "אישה לובשת מעיל טרנץ' בז' עם חגורה", 'امرأة ترتدي معطف ترنش بيج بحزام')),
+  'shoes-white-leather-sneakers': productImage('shoes-white-leather-sneakers',
+    text('Close-up of a white leather sneaker',
+      'תקריב של סניקרס עור לבנה', 'صورة مقرّبة لحذاء رياضي جلدي أبيض')),
+  'shoes-chelsea-boots': productImage('shoes-chelsea-boots', text('Pair of tan suede Chelsea boots',
+    "זוג מגפי צ'לסי מזמש בחום בהיר", 'زوج من أحذية تشيلسي من الشمواه البني الفاتح')),
+  'shoes-leather-sandals': productImage('shoes-leather-sandals', text('Pair of tan leather strap sandals',
+    'זוג סנדלי רצועות מעור בחום בהיר', 'زوج من الصنادل بأحزمة جلدية بنية فاتحة')),
+  'shoes-canvas-slip-ons': productImage('shoes-canvas-slip-ons', text('Pair of navy canvas slip-on shoes',
+    'זוג נעלי סליפ-און מקנבס בכחול נייבי', 'زوج من الأحذية القماشية بدون رباط باللون الكحلي')),
+  'acc-leather-belt': productImage('acc-leather-belt', text('Brown woven leather belt with a metal buckle',
+    'חגורת עור קלועה חומה עם אבזם מתכת', 'حزام جلدي مجدول بني بإبزيم معدني')),
+  'acc-canvas-tote-bag': productImage('acc-canvas-tote-bag', text('Natural canvas tote bag',
+    'תיק טוט מקנבס בגוון טבעי', 'حقيبة توت من القماش بلون طبيعي')),
+  'acc-silk-scarf': productImage('acc-silk-scarf', text('Printed silk scarf held up in the sea breeze',
+    'צעיף משי מודפס מתנופף ברוח הים', 'وشاح حريري مطبوع يرفرف في نسيم البحر')),
+};
+
+const categoryImages = {
+  men: '/images/categories/men.webp',
+  women: '/images/categories/women.webp',
+  kids: '/images/categories/kids.webp',
+  shoes: '/images/categories/shoes.webp',
+  accessories: '/images/categories/accessories.webp',
+};
+
 if (db.categories.countDocuments({}) > 0) {
   print('[seed] categories already present - skipping catalog seed (database is not empty).');
 } else {
   const now = new Date();
   const daysAgo = (d) => new Date(now.getTime() - d * 24 * 60 * 60 * 1000);
   const money = (v) => NumberDecimal(v);
-  const img = (slug, alt) => [{ url: `/images/catalog/${slug}.svg`, alt: alt }];
 
   const cat = {
     men: ObjectId(),
@@ -173,19 +227,19 @@ if (db.categories.countDocuments({}) > 0) {
       text('Shirts, trousers, jackets and everyday essentials for men.',
         "חולצות, מכנסיים, ז'קטים ופריטי יסוד יומיומיים לגברים.",
         'قمصان وسراويل وسترات وأساسيات يومية للرجال.'),
-      1, true, '/images/catalog/category-men.svg'),
+      1, true, categoryImages.men),
     category(cat.women, 'women', text('Women', 'נשים', 'نساء'),
       text('Dresses, tops, knitwear and outerwear for women.', 'שמלות, טופים, סריגים והלבשה עליונה לנשים.',
         'فساتين وبلوزات وملابس محبوكة وملابس خارجية للنساء.'),
-      2, true, '/images/catalog/category-women.svg'),
+      2, true, categoryImages.women),
     category(cat.kids, 'kids', text('Kids', 'ילדים', 'أطفال'),
       text('Comfortable clothing for children.', 'בגדים נוחים לילדים.', 'ملابس مريحة للأطفال.'),
-      3, true, null),
+      3, true, categoryImages.kids),
     category(cat.shoes, 'shoes', text('Shoes', 'נעליים', 'أحذية'),
       text('Sneakers, boots and sandals.', 'סניקרס, מגפיים וסנדלים.', 'أحذية رياضية وأحذية طويلة وصنادل.'),
-      4, true, '/images/catalog/category-shoes.svg'),
+      4, true, categoryImages.shoes),
     category(cat.accessories, 'accessories', text('Accessories', 'אקססוריז', 'إكسسوارات'), null,
-      5, true, '/images/catalog/category-accessories.svg'),
+      5, true, categoryImages.accessories),
     category(cat.archive, 'archive', text('Archive', 'ארכיון', 'الأرشيف'),
       text('Retired collection - hidden from the storefront.', 'קולקציה שירדה מהמכירה – מוסתרת מהחנות.',
         'تشكيلة متوقفة - مخفية عن واجهة المتجر.'),
@@ -199,7 +253,7 @@ if (db.categories.countDocuments({}) > 0) {
     description: p.description,
     categoryId: p.categoryId,
     brand: p.brand === undefined ? null : p.brand,
-    images: colorTaggedImages[p.slug] || p.images,
+    images: colorTaggedImages[p.slug] || productImages[p.slug] || [],
     basePrice: money(p.basePrice),
     salePrice: p.salePrice ? money(p.salePrice) : null,
     active: p.active === undefined ? true : p.active,
@@ -216,10 +270,7 @@ if (db.categories.countDocuments({}) > 0) {
       description: text('Breathable cotton Oxford shirt with a button-down collar.',
         'חולצת אוקספורד מכותנה נושמת עם צווארון מכופתר.',
         'قميص أكسفورد من قطن يسمح بمرور الهواء، بياقة مثبّتة بأزرار.'),
-      basePrice: '49.90', featured: true, ageDays: 2,
-      images: img('men-classic-oxford-shirt', text('Light blue Oxford shirt on a hanger',
-        'חולצת אוקספורד בתכלת על קולב',
-        'قميص أكسفورد أزرق فاتح على علّاقة')) },
+      basePrice: '49.90', featured: true, ageDays: 2 },
     { slug: 'men-slim-chino-trousers', categoryId: cat.men, brand: 'Northline',
       name: text('Slim Chino Trousers',
         "מכנסי צ'ינו בגזרה צרה",
@@ -227,10 +278,7 @@ if (db.categories.countDocuments({}) > 0) {
       description: text('Slim-fit stretch chinos for everyday wear.',
         "מכנסי צ'ינו נמתחים בגזרה צרה ללבוש יומיומי.",
         'بنطال تشينو مرن بقصة ضيقة للارتداء اليومي.'),
-      basePrice: '59.90', salePrice: '44.90', ageDays: 9,
-      images: img('men-slim-chino-trousers', text('Beige slim chino trousers',
-        "מכנסי צ'ינו בגזרה צרה בצבע בז'",
-        'بنطال تشينو بقصة ضيقة باللون البيج')) },
+      basePrice: '59.90', salePrice: '44.90', ageDays: 9 },
     { slug: 'men-wool-blend-overcoat', categoryId: cat.men, brand: 'Atelier Grey',
       name: text('Wool Blend Overcoat',
         'מעיל ארוך מתערובת צמר',
@@ -238,10 +286,7 @@ if (db.categories.countDocuments({}) > 0) {
       description: text('Tailored single-breasted overcoat in a warm wool blend.',
         'מעיל ארוך מחויט בסגירה בודדת, מתערובת צמר חמה.',
         'معطف طويل مفصّل بصف أزرار واحد من مزيج صوفي دافئ.'),
-      basePrice: '189.00', ageDays: 21,
-      images: img('men-wool-blend-overcoat', text('Charcoal wool overcoat',
-        'מעיל צמר ארוך באפור פחם',
-        'معطف صوفي طويل باللون الفحمي')) },
+      basePrice: '189.00', ageDays: 21 },
     { slug: 'men-essential-crew-tee', categoryId: cat.men, brand: null,
       name: text('Essential Crew Neck T-Shirt',
         'טי-שירט בסיסית עם צווארון עגול',
@@ -249,8 +294,7 @@ if (db.categories.countDocuments({}) > 0) {
       description: text('Soft organic cotton crew neck tee.',
         'טי-שירט רכה מכותנה אורגנית עם צווארון עגול.',
         'تيشيرت ناعم من القطن العضوي بياقة دائرية.'),
-      basePrice: '19.90', ageDays: 35,
-      images: [] },
+      basePrice: '19.90', ageDays: 35 },
     { slug: 'men-lightweight-performance-hooded-windbreaker-jacket-with-packable-pocket', categoryId: cat.men, brand: 'Trailform',
       name: text('Lightweight Water-Repellent Performance Hooded Windbreaker Jacket with Packable Pocket and Reflective Details',
         "ז'קט רוח קל ודוחה מים עם קפוצ'ון, כיס אחסון מתקפל ופרטים מחזירי אור",
@@ -258,10 +302,7 @@ if (db.categories.countDocuments({}) > 0) {
       description: text('Packable windbreaker for running and travel; folds into its own chest pocket.',
         "ז'קט רוח מתקפל לריצה ולטיולים; מתקפל לתוך כיס החזה שלו.",
         'سترة واقية من الرياح قابلة للطي للجري والسفر، تُطوى داخل جيب الصدر الخاص بها.'),
-      basePrice: '79.90', salePrice: '59.90', ageDays: 14,
-      images: img('men-lightweight-performance-hooded-windbreaker-jacket-with-packable-pocket', text('Olive hooded windbreaker jacket',
-        "ז'קט רוח עם קפוצ'ון בירוק זית",
-        'سترة واقية من الرياح بقبعة باللون الزيتي')) },
+      basePrice: '79.90', salePrice: '59.90', ageDays: 14 },
     { slug: 'men-retired-denim-vest', categoryId: cat.men, brand: 'Northline',
       name: text('Denim Vest (Discontinued)',
         "וסט ג'ינס (הופסק)",
@@ -269,10 +310,7 @@ if (db.categories.countDocuments({}) > 0) {
       description: text('Discontinued item kept for testing inactive products.',
         'פריט שהופסק ונשמר לבדיקת מוצרים לא פעילים.',
         'منتج متوقف محفوظ لاختبار المنتجات غير النشطة.'),
-      basePrice: '39.90', active: false, ageDays: 1,
-      images: img('men-retired-denim-vest', text('Washed denim vest',
-        "וסט ג'ינס דהוי",
-        'صدرية جينز باهتة')) },
+      basePrice: '39.90', active: false, ageDays: 1 },
 
     { slug: 'women-floral-midi-dress', categoryId: cat.women, brand: 'Maison Lila',
       name: text('Floral Midi Dress',
@@ -281,10 +319,7 @@ if (db.categories.countDocuments({}) > 0) {
       description: text('Flowing midi dress with a floral print and tie waist.',
         'שמלת מידי זורמת בהדפס פרחוני עם קשירה במותן.',
         'فستان ميدي منسدل بنقشة زهور وحزام معقود عند الخصر.'),
-      basePrice: '69.90', featured: true, ageDays: 3,
-      images: img('women-floral-midi-dress', text('Floral print midi dress',
-        'שמלת מידי בהדפס פרחוני',
-        'فستان ميدي بنقشة الزهور')) },
+      basePrice: '69.90', featured: true, ageDays: 3 },
     { slug: 'women-cable-knit-sweater', categoryId: cat.women, brand: 'Maison Lila',
       name: text('Cable Knit Sweater',
         'סוודר בסריגת צמות',
@@ -292,10 +327,7 @@ if (db.categories.countDocuments({}) > 0) {
       description: text('Chunky cable knit sweater in soft merino blend.',
         'סוודר עבה בסריגת צמות מתערובת מרינו רכה.',
         'كنزة سميكة محبوكة بنقشة الضفائر من مزيج صوف الميرينو الناعم.'),
-      basePrice: '79.00', salePrice: '59.00', ageDays: 11,
-      images: img('women-cable-knit-sweater', text('Cream cable knit sweater',
-        'סוודר בסריגת צמות בצבע שמנת',
-        'كنزة محبوكة بنقشة الضفائر باللون الكريمي')) },
+      basePrice: '79.00', salePrice: '59.00', ageDays: 11 },
     { slug: 'women-high-rise-straight-jeans', categoryId: cat.women, brand: 'Indigo & Co',
       name: text('High-Rise Straight Jeans',
         "ג'ינס ישר בגזרה גבוהה",
@@ -303,10 +335,7 @@ if (db.categories.countDocuments({}) > 0) {
       description: text('High-rise straight-leg jeans in rigid denim.',
         "ג'ינס בגזרה גבוהה עם רגל ישרה מדנים קשיח.",
         'جينز بخصر عالٍ وساق مستقيمة من الدنيم المتين غير المطاطي.'),
-      basePrice: '64.90', ageDays: 18,
-      images: img('women-high-rise-straight-jeans', text('Mid-blue straight leg jeans',
-        "ג'ינס ברגל ישרה בכחול בינוני",
-        'جينز بساق مستقيمة باللون الأزرق المتوسط')) },
+      basePrice: '64.90', ageDays: 18 },
     { slug: 'women-silk-blend-blouse', categoryId: cat.women, brand: null,
       name: text('Silk Blend Blouse',
         'חולצה מתערובת משי',
@@ -314,8 +343,7 @@ if (db.categories.countDocuments({}) > 0) {
       description: text('Relaxed blouse with a subtle sheen.',
         'חולצה בגזרה רפויה עם ברק עדין.',
         'بلوزة بقصة واسعة ولمعة خفيفة.'),
-      basePrice: '54.90', ageDays: 27,
-      images: [] },
+      basePrice: '54.90', ageDays: 27 },
     { slug: 'women-belted-trench-coat', categoryId: cat.women, brand: 'Atelier Grey',
       name: text('Belted Trench Coat',
         "מעיל טרנץ' עם חגורה",
@@ -323,10 +351,7 @@ if (db.categories.countDocuments({}) > 0) {
       description: text('Classic double-breasted trench coat with belt.',
         "מעיל טרנץ' קלאסי בסגירה כפולה עם חגורה.",
         'معطف ترنش كلاسيكي بصفّين من الأزرار مع حزام.'),
-      basePrice: '159.00', featured: true, ageDays: 6,
-      images: img('women-belted-trench-coat', text('Camel trench coat with belt',
-        "מעיל טרנץ' בצבע קאמל עם חגורה",
-        'معطف ترنش جملي اللون مع حزام')) },
+      basePrice: '159.00', featured: true, ageDays: 6 },
     { slug: 'women-ribbed-tank-top', categoryId: cat.women, brand: 'Indigo & Co',
       name: text('Ribbed Tank Top',
         'גופיית ריב',
@@ -334,10 +359,7 @@ if (db.categories.countDocuments({}) > 0) {
       description: text('Fitted ribbed tank top, a layering essential.',
         'גופיית ריב צמודה, פריט בסיס ללבוש בשכבות.',
         'توب مضلّع ضيق بدون أكمام، قطعة أساسية لإطلالات الطبقات.'),
-      basePrice: '14.90', ageDays: 40,
-      images: img('women-ribbed-tank-top', text('White ribbed tank top',
-        'גופיית ריב לבנה',
-        'توب مضلّع بدون أكمام باللون الأبيض')) },
+      basePrice: '14.90', ageDays: 40 },
 
     { slug: 'shoes-white-leather-sneakers', categoryId: cat.shoes, brand: 'Stride',
       name: text('White Leather Sneakers',
@@ -346,10 +368,7 @@ if (db.categories.countDocuments({}) > 0) {
       description: text('Minimal low-top sneakers in smooth leather.',
         'סניקרס נמוכות בעיצוב מינימליסטי מעור חלק.',
         'حذاء رياضي منخفض بتصميم بسيط من الجلد الناعم.'),
-      basePrice: '89.90', featured: true, ageDays: 4,
-      images: img('shoes-white-leather-sneakers', text('Pair of white leather sneakers',
-        'זוג סניקרס עור לבנות',
-        'زوج من الأحذية الرياضية الجلدية البيضاء')) },
+      basePrice: '89.90', featured: true, ageDays: 4 },
     { slug: 'shoes-chelsea-boots', categoryId: cat.shoes, brand: 'Stride',
       name: text('Suede Chelsea Boots',
         "מגפי צ'לסי מזמש",
@@ -357,10 +376,7 @@ if (db.categories.countDocuments({}) > 0) {
       description: text('Suede Chelsea boots with elastic side panels.',
         "מגפי צ'לסי מזמש עם פאנלים גמישים בצדדים.",
         'حذاء تشيلسي من الشمواه بجوانب مطاطية.'),
-      basePrice: '129.00', salePrice: '99.00', ageDays: 16,
-      images: img('shoes-chelsea-boots', text('Brown suede Chelsea boots',
-        "מגפי צ'לסי מזמש חום",
-        'حذاء تشيلسي من الشمواه البني')) },
+      basePrice: '129.00', salePrice: '99.00', ageDays: 16 },
     { slug: 'shoes-running-trainers', categoryId: cat.shoes, brand: 'Trailform',
       name: text('Cushioned Running Trainers',
         'נעלי ריצה מרופדות',
@@ -368,10 +384,7 @@ if (db.categories.countDocuments({}) > 0) {
       description: text('Lightweight trainers with responsive cushioning.',
         'נעלי ספורט קלות עם ריפוד מגיב.',
         'حذاء رياضي خفيف الوزن بتوسيد سريع الاستجابة.'),
-      basePrice: '109.90', ageDays: 8,
-      images: img('shoes-running-trainers', text('Grey running trainers',
-        'נעלי ריצה אפורות',
-        'حذاء جري رمادي')) },
+      basePrice: '109.90', ageDays: 8 },
     { slug: 'shoes-leather-sandals', categoryId: cat.shoes, brand: null,
       name: text('Leather Strap Sandals',
         'סנדלי רצועות מעור',
@@ -379,8 +392,7 @@ if (db.categories.countDocuments({}) > 0) {
       description: text('Flat sandals with adjustable leather straps.',
         'סנדלים שטוחים עם רצועות עור מתכווננות.',
         'صندل مسطّح بأحزمة جلدية قابلة للتعديل.'),
-      basePrice: '45.00', ageDays: 30,
-      images: [] },
+      basePrice: '45.00', ageDays: 30 },
     { slug: 'shoes-canvas-slip-ons', categoryId: cat.shoes, brand: 'Stride',
       name: text('Canvas Slip-Ons',
         'נעלי סליפ-און מקנבס',
@@ -388,10 +400,7 @@ if (db.categories.countDocuments({}) > 0) {
       description: text('Easy canvas slip-on shoes.',
         'נעלי קנבס נוחות ללא שרוכים.',
         'حذاء قماشي مريح يُلبس بسهولة دون رباط.'),
-      basePrice: '39.90', ageDays: 45,
-      images: img('shoes-canvas-slip-ons', text('Navy canvas slip-on shoes',
-        'נעלי סליפ-און מקנבס בכחול נייבי',
-        'حذاء قماشي بدون رباط باللون الكحلي')) },
+      basePrice: '39.90', ageDays: 45 },
 
     { slug: 'acc-leather-belt', categoryId: cat.accessories, brand: 'Northline',
       name: text('Leather Belt',
@@ -400,10 +409,7 @@ if (db.categories.countDocuments({}) > 0) {
       description: text('Full-grain leather belt with a brushed metal buckle.',
         'חגורה מעור מלא עם אבזם ממתכת מוברשת.',
         'حزام من الجلد الطبيعي الكامل بإبزيم من المعدن المصقول بالفرشاة.'),
-      basePrice: '34.90', ageDays: 5,
-      images: img('acc-leather-belt', text('Brown leather belt with buckle',
-        'חגורת עור חומה עם אבזם',
-        'حزام جلدي بني بإبزيم')) },
+      basePrice: '34.90', ageDays: 5 },
     { slug: 'acc-wool-beanie', categoryId: cat.accessories, brand: null,
       name: text('Wool Beanie',
         'כובע גרב מצמר',
@@ -411,10 +417,7 @@ if (db.categories.countDocuments({}) > 0) {
       description: text('Ribbed wool beanie.',
         'כובע גרב מצמר בסריגת ריב.',
         'قبعة صوفية محبوكة ومضلّعة.'),
-      basePrice: '19.90', salePrice: '14.90', ageDays: 12,
-      images: img('acc-wool-beanie', text('Grey ribbed wool beanie',
-        'כובע גרב מצמר בסריגת ריב באפור',
-        'قبعة صوفية مضلّعة باللون الرمادي')) },
+      basePrice: '19.90', salePrice: '14.90', ageDays: 12 },
     { slug: 'acc-canvas-tote-bag', categoryId: cat.accessories, brand: 'Indigo & Co',
       name: text('Canvas Tote Bag',
         'תיק טוט מקנבס',
@@ -422,8 +425,7 @@ if (db.categories.countDocuments({}) > 0) {
       description: text('Sturdy canvas tote with inner pocket.',
         'תיק טוט חזק מקנבס עם כיס פנימי.',
         'حقيبة توت متينة من القماش مع جيب داخلي.'),
-      basePrice: '24.90', ageDays: 20,
-      images: [] },
+      basePrice: '24.90', ageDays: 20 },
     { slug: 'acc-silk-scarf', categoryId: cat.accessories, brand: 'Maison Lila',
       name: text('Printed Silk Scarf',
         'צעיף משי מודפס',
@@ -431,10 +433,7 @@ if (db.categories.countDocuments({}) > 0) {
       description: text('Square silk scarf with an abstract print.',
         'צעיף משי מרובע בהדפס מופשט.',
         'وشاح حريري مربّع بنقشة تجريدية.'),
-      basePrice: '39.00', featured: true, ageDays: 7,
-      images: img('acc-silk-scarf', text('Printed silk scarf folded',
-        'צעיף משי מודפס מקופל',
-        'وشاح حريري مطبوع مطوي')) },
+      basePrice: '39.00', featured: true, ageDays: 7 },
     { slug: 'acc-classic-sunglasses', categoryId: cat.accessories, brand: 'Atelier Grey',
       name: text('Classic Sunglasses',
         'משקפי שמש קלאסיים',
@@ -442,10 +441,7 @@ if (db.categories.countDocuments({}) > 0) {
       description: text('Acetate frame sunglasses with UV400 lenses.',
         'משקפי שמש עם מסגרת אצטט ועדשות UV400.',
         'نظارة شمسية بإطار من الأسيتات وعدسات UV400.'),
-      basePrice: '59.00', ageDays: 25,
-      images: img('acc-classic-sunglasses', text('Black acetate sunglasses',
-        'משקפי שמש מאצטט שחור',
-        'نظارة شمسية من الأسيتات الأسود')) },
+      basePrice: '59.00', ageDays: 25 },
   ].map(product);
 
   db.products.insertMany(products);
@@ -470,6 +466,31 @@ Object.entries(colorTaggedImages).forEach(([slug, images]) => {
 });
 print(`[seed] color-tagged product images: ${colorImagesUpdated} products updated, ` +
   `${db.products.countDocuments({ 'images.color': { $exists: true } })} products have color-tagged images.`);
+
+const generatedProductImage = (slug) => new RegExp(`^/images/catalog/${slug}(-[a-z-]+)?\\.svg$`);
+let productPhotosUpdated = 0;
+Object.entries(Object.assign({}, productImages, colorTaggedImages)).forEach(([slug, images]) => {
+  productPhotosUpdated += db.products.updateOne(
+    { slug: slug, images: { $not: { $elemMatch: { url: { $not: generatedProductImage(slug) } } } } },
+    { $set: { images: images, updatedAt: new Date() } },
+  ).modifiedCount;
+});
+let categoryPhotosUpdated = 0;
+Object.entries(categoryImages).forEach(([slug, imageUrl]) => {
+  categoryPhotosUpdated += db.categories.updateOne(
+    { slug: slug, imageUrl: { $in: [null, `/images/catalog/category-${slug}.svg`] } },
+    { $set: { imageUrl: imageUrl, updatedAt: new Date() } },
+  ).modifiedCount;
+});
+let promotionPhotosUpdated = 0;
+Object.entries(promotionImages).forEach(([name, image]) => {
+  promotionPhotosUpdated += db.promotions.updateMany(
+    { imageUrl: `/images/promotions/${name}.svg` },
+    { $set: { imageUrl: image.imageUrl, imageAlt: image.imageAlt, updatedAt: new Date() } },
+  ).modifiedCount;
+});
+print(`[seed] catalog photos: ${productPhotosUpdated} products, ${categoryPhotosUpdated} categories and ` +
+  `${promotionPhotosUpdated} promotions moved to photography.`);
 
 if (db.product_variants.countDocuments({}) === 0) {
   const variantCreatedAt = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);

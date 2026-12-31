@@ -117,9 +117,10 @@ Documents that still store a localized field as a plain string cannot be read an
 - `docker compose up -d` starts the `clothing-store-mongo` container on **localhost:27017**. `docker compose ps` shows when it is healthy.
 - Local connection string: `mongodb://localhost:27017/clothing_store`. The `local` profile uses it. It uses the MongoDB default port, so stop any native `mongod` on 27017 first.
 - Sample data comes from `docker/mongo-init/seed.js`. It loads **only on the first start with an empty volume**. To re-seed, run `docker compose down -v && docker compose up -d`. Note that `-v` deletes all local data.
-- The seed also adds sample homepage promotions to the `promotions` collection when it is empty. Their banner images are served at `/images/promotions/<name>.svg`.
+- The seed also adds sample homepage promotions to the `promotions` collection when it is empty. Their banner images are served at `/images/promotions/<name>.webp`.
 - The seed tags product images by color when they are not tagged yet, and adds product variants (sizes, colors, stock) to the `product_variants` collection whenever that collection is empty, **even if categories and products already exist**. To add variants to an existing local database without wiping it, run `docker compose exec mongo mongosh --quiet /docker-entrypoint-initdb.d/seed.js`; the catalog and promotion blocks skip themselves when their data is present.
-- Sample product and category images are SVG illustrations served by the backend at `/images/catalog/<slug>.svg` (files in `src/main/resources/static/images/catalog/`). The seed stores them as root-relative URLs, which the frontend resolves against `VITE_API_BASE_URL`. Regenerate them with `python3 scripts/generate_catalog_images.py src/main/resources/static/images/catalog /tmp/catalog-sheet.svg`. The script also writes one `<slug>-<color-slug>.svg` per color for the color-tagged products (see `COLOR_ITEMS` in the script).
+- Sample product, category and promotion images are real fashion photographs from Unsplash, stored as WebP in `src/main/resources/static/images/` and served by the backend: products at `/images/products/<slug>.webp` (or `<slug>-<color-code>.webp` for color-tagged images, 1200×1600, 3:4), categories at `/images/categories/<slug>.webp` (1600×1200), promotions at `/images/promotions/<name>.webp` (2000×1125, 16:9). The seed stores them as root-relative URLs, which the frontend resolves against `VITE_API_BASE_URL`. Source, photographer and license of every file are listed in [`docs/image-credits.md`](docs/image-credits.md). Add a credit there whenever you add or replace an image.
+- On an existing database the seed also moves the old generated illustrations (`/images/catalog/*.svg`, `/images/promotions/*.svg`) to these photos, and fills empty product images and the Kids category image. It only replaces those exact generated paths or missing values; an image an administrator set is never touched, and running the seed again changes nothing.
 - Since the localized catalog (SCRUM-43) the seed writes every localized field as `{ en, he, ar }` and gives every variant color a `code`. A local database seeded before that still holds plain strings and must be re-seeded: `docker compose down -v && docker compose up -d`.
 - The container has no authentication and binds only to 127.0.0.1, so use it for local development only. Deployed environments use MongoDB Atlas via `MONGODB_URI`.
 
@@ -248,7 +249,7 @@ Input formats:
 `GET /api/v1/products/{slug}` returns the product details followed by a `variants` array (never null, `[]` when the product has no active variants):
 
 ```json
-{ "id": "...", "slug": "men-classic-oxford-shirt", "name": "חולצת אוקספורד קלאסית", "description": "...", "brand": "Northline", "images": [ { "url": "/images/catalog/men-classic-oxford-shirt-light-blue.svg", "alt": "חולצת אוקספורד בתכלת על קולב", "color": "light-blue" } ], "price": { "amount": "49.90", "currency": "ILS" }, "salePrice": null, "category": { "slug": "men", "name": "גברים" },
+{ "id": "...", "slug": "men-classic-oxford-shirt", "name": "חולצת אוקספורד קלאסית", "description": "...", "brand": "Northline", "images": [ { "url": "/images/products/men-classic-oxford-shirt-light-blue.webp", "alt": "חולצת אוקספורד בתכלת על קולב", "color": "light-blue" } ], "price": { "amount": "49.90", "currency": "ILS" }, "salePrice": null, "category": { "slug": "men", "name": "גברים" },
   "variants": [ { "id": "...", "size": "S", "color": { "code": "light-blue", "name": "תכלת", "hexCode": "#9DB9D8" }, "available": true } ] }
 ```
 
@@ -266,7 +267,7 @@ Product images and colors:
 - In MongoDB, `products.images[]` items are `{ url, alt: { en, he, ar }, color }`, and `color` (a color code) is optional. Documents written before color tagging have no `color` field, which maps to null.
 - Product cards (`GET /api/v1/products`) are unchanged: `primaryImage` is `{ url, alt }`, built from the first image, with no `color`.
 - Gallery rule for the frontend: when a color is selected, show that color's images plus the untagged images. If no image is tagged with the selected color, show all images.
-- The seed tags the images of the seven two-color products that have artwork (`men-classic-oxford-shirt`, `men-slim-chino-trousers`, `women-cable-knit-sweater`, `women-ribbed-tank-top`, `shoes-running-trainers`, `acc-wool-beanie`, `acc-classic-sunglasses`), using one image per color at `/images/catalog/<slug>-<color-code>.svg`. The first image is the color that comes first in the variants' `displayOrder`. On an existing database, the seed sets these images only for products that have no color-tagged image yet, so running it again changes nothing.
+- The seed tags the images of the seven two-color products that have artwork (`men-classic-oxford-shirt`, `men-slim-chino-trousers`, `women-cable-knit-sweater`, `women-ribbed-tank-top`, `shoes-running-trainers`, `acc-wool-beanie`, `acc-classic-sunglasses`), using one image per color at `/images/products/<slug>-<color-code>.webp`. The first image is the color that comes first in the variants' `displayOrder`. On an existing database, the seed sets these images only for products that have no color-tagged image yet, so running it again changes nothing.
 
 Variants live in the `product_variants` collection:
 
@@ -291,7 +292,7 @@ Seed data notes: apparel uses sizes S, M, L, XL, XXL with one or two colors and 
 `GET /api/v1/promotions` takes no parameters and returns an array of:
 
 ```json
-{ "id": "...", "title": "New season arrivals", "subtitle": "... or null", "imageUrl": "/images/promotions/new-season.svg", "imageAlt": "...", "ctaLabel": "Shop women", "ctaUrl": "/categories/women" }
+{ "id": "...", "title": "New season arrivals", "subtitle": "... or null", "imageUrl": "/images/promotions/new-season.webp", "imageAlt": "...", "ctaLabel": "Shop women", "ctaUrl": "/categories/women" }
 ```
 
 With `Accept-Language: he` the same promotion returns `"title": "חדשים לעונה"` and `"ctaLabel": "לקולקציית הנשים"`.
@@ -307,7 +308,7 @@ Promotions live in the `promotions` collection:
 | `_id` | ObjectId | returned as `id` |
 | `title` | localized object | required, `{ en, he, ar }` |
 | `subtitle` | localized object or null | |
-| `imageUrl` | string | root-relative like `/images/promotions/<name>.svg`, or an absolute URL |
+| `imageUrl` | string | root-relative like `/images/promotions/<name>.webp`, or an absolute URL |
 | `imageAlt` | localized object | alt text for the banner image |
 | `ctaLabel` | localized object or null | |
 | `ctaUrl` | string or null | internal path only (see the rule above) |
@@ -330,7 +331,7 @@ Cart responses carry `Cache-Control: no-store` and have this shape:
 ```json
 { "id": "3f2b8c1e-9a4d-4e7b-8c2a-1d5e6f7a8b9c", "itemCount": 3, "subtotal": { "amount": "120.00", "currency": "ILS" }, "maxItemQuantity": 10,
   "items": [ { "variantId": "...", "productId": "...", "productSlug": "men-classic-oxford-shirt", "productName": "Classic Oxford Shirt",
-    "image": { "url": "/images/catalog/men-classic-oxford-shirt-light-blue.svg", "alt": "..." }, "size": "M", "color": { "code": "light-blue", "name": "Light blue", "hexCode": "#9DB9D8" },
+    "image": { "url": "/images/products/men-classic-oxford-shirt-light-blue.webp", "alt": "..." }, "size": "M", "color": { "code": "light-blue", "name": "Light blue", "hexCode": "#9DB9D8" },
     "quantity": 3, "unitPrice": { "amount": "40.00", "currency": "ILS" }, "originalPrice": { "amount": "49.90", "currency": "ILS" },
     "lineTotal": { "amount": "120.00", "currency": "ILS" }, "status": "AVAILABLE", "priceChanged": false } ] }
 ```

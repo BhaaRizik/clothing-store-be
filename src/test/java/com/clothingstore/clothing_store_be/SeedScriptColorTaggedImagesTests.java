@@ -76,6 +76,10 @@ class SeedScriptColorTaggedImagesTests {
         return database().getCollection("products").find(new Document("slug", slug)).first();
     }
 
+    private static String categoryImageUrl(String slug) {
+        return database().getCollection("categories").find(new Document("slug", slug)).first().getString("imageUrl");
+    }
+
     private static Set<String> variantColorCodes(ObjectId productId) {
         return database().getCollection("product_variants")
                 .distinct("color.code", new Document("productId", productId), String.class)
@@ -163,7 +167,7 @@ class SeedScriptColorTaggedImagesTests {
         List<String> urls = new ArrayList<>();
         database().getCollection("products").find()
                 .forEach(product -> images(product).forEach(image -> urls.add(image.getString("url"))));
-        assertThat(urls).hasSize(25).doesNotHaveDuplicates();
+        assertThat(urls).hasSize(29).doesNotHaveDuplicates();
         assertThat(urls).allSatisfy(url -> assertThat(Files.isRegularFile(STATIC_ROOT.resolve(url.substring(1))))
                 .as(url).isTrue());
     }
@@ -175,38 +179,54 @@ class SeedScriptColorTaggedImagesTests {
 
         String output = runSeed();
 
-        assertThat(output).contains("color-tagged product images: 0 products updated, 7 products have color-tagged images.");
+        assertThat(output).contains("color-tagged product images: 0 products updated, 7 products have color-tagged images.")
+                .contains("catalog photos: 0 products, 0 categories and 0 promotions moved to photography.");
         assertThat(imagesAndUpdatedAtBySlug()).isEqualTo(before);
     }
 
     @Test
-    void seedUpgradesAnExistingDatabaseWithUntaggedImagesAndLeavesOtherProductsAlone() throws Exception {
+    void seedMovesAnExistingDatabaseFromGeneratedIllustrationsToPhotosAndLeavesCuratedImagesAlone() throws Exception {
         Date legacyUpdatedAt = new Date(1_700_000_000_000L);
         ObjectId category = new ObjectId();
-        database().getCollection("categories").insertOne(new Document("_id", category).append("slug", "men")
-                .append("name", "Men").append("active", true));
+        database().getCollection("categories").insertMany(List.of(
+                new Document("_id", category).append("slug", "men").append("name", "Men").append("active", true)
+                        .append("imageUrl", "/images/catalog/category-men.svg"),
+                new Document("slug", "women").append("name", "Women").append("active", true)
+                        .append("imageUrl", "https://cdn.example.com/women.jpg")));
         database().getCollection("products").insertMany(List.of(
                 legacyProduct(category, "men-classic-oxford-shirt", "/images/catalog/men-classic-oxford-shirt.svg",
                         legacyUpdatedAt),
                 legacyProduct(category, "men-wool-blend-overcoat", "/images/catalog/men-wool-blend-overcoat.svg",
-                        legacyUpdatedAt)));
+                        legacyUpdatedAt),
+                legacyProduct(category, "men-essential-crew-tee", "https://cdn.example.com/tee.jpg", legacyUpdatedAt)));
+        database().getCollection("promotions").insertOne(new Document("imageUrl", "/images/promotions/new-season.svg")
+                .append("imageAlt", new Document("en", "Legacy banner")).append("active", true));
 
         String output = runSeed();
 
         assertThat(output).contains("skipping catalog seed")
-                .contains("color-tagged product images: 1 products updated, 1 products have color-tagged images.");
+                .contains("color-tagged product images: 1 products updated, 1 products have color-tagged images.")
+                .contains("catalog photos: 1 products, 1 categories and 1 promotions moved to photography.");
         Document shirt = product("men-classic-oxford-shirt");
         assertThat(images(shirt)).extracting(image -> image.getString("url"), image -> image.getString("color"))
                 .containsExactly(
-                        tuple("/images/catalog/men-classic-oxford-shirt-light-blue.svg",
-                                "light-blue"),
-                        tuple("/images/catalog/men-classic-oxford-shirt-white.svg",
-                                "white"));
+                        tuple("/images/products/men-classic-oxford-shirt-light-blue.webp", "light-blue"),
+                        tuple("/images/products/men-classic-oxford-shirt-white.webp", "white"));
         assertThat(shirt.getDate("updatedAt")).isAfter(legacyUpdatedAt);
         Document coat = product("men-wool-blend-overcoat");
         assertThat(images(coat)).extracting(image -> image.getString("url"))
-                .containsExactly("/images/catalog/men-wool-blend-overcoat.svg");
-        assertThat(coat.getDate("updatedAt")).isEqualTo(legacyUpdatedAt);
+                .containsExactly("/images/products/men-wool-blend-overcoat.webp");
+        assertThat(images(coat).getFirst().get("alt", Document.class).getString("en")).contains("overcoat");
+        assertThat(coat.getDate("updatedAt")).isAfter(legacyUpdatedAt);
+        Document tee = product("men-essential-crew-tee");
+        assertThat(images(tee)).extracting(image -> image.getString("url"))
+                .containsExactly("https://cdn.example.com/tee.jpg");
+        assertThat(tee.getDate("updatedAt")).isEqualTo(legacyUpdatedAt);
+        assertThat(categoryImageUrl("men")).isEqualTo("/images/categories/men.webp");
+        assertThat(categoryImageUrl("women")).isEqualTo("https://cdn.example.com/women.jpg");
+        Document promotion = database().getCollection("promotions").find().first();
+        assertThat(promotion.getString("imageUrl")).isEqualTo("/images/promotions/new-season.webp");
+        assertThat(promotion.get("imageAlt", Document.class).getString("en")).contains("autumn");
     }
 
     @Test

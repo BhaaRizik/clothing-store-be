@@ -116,10 +116,10 @@ class PromotionApiIntegrationTests {
 
     @Test
     void servesPromotionImagesAsStaticResources() {
-        HttpResponse<String> response = get("/images/promotions/new-season.svg");
+        HttpResponse<String> response = get("/images/promotions/new-season.webp");
 
         assertThat(response.statusCode()).isEqualTo(200);
-        assertThat(response.headers().firstValue("Content-Type")).get().asString().startsWith("image/svg+xml");
+        assertThat(response.headers().firstValue("Content-Type")).get().asString().startsWith("image/webp");
     }
 
     @Test
